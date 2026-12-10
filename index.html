@@ -159,6 +159,20 @@ textarea{resize:vertical}
 .food .fn{flex:1;min-width:0;font-weight:800}
 .food .fn div{font-size:12.5px;color:var(--muted);font-weight:600}
 .food .fr{font-size:20px}
+.fgroup{padding:0;overflow:hidden}
+.fghead{width:100%;display:flex;justify-content:space-between;align-items:center;border:0;background:color-mix(in srgb,var(--c) 14%,var(--card));padding:13px 14px;font-weight:900;font-size:16px;cursor:pointer;border-left:5px solid var(--c)}
+.fghead .cnt{font-size:13px;color:var(--muted);font-weight:800}
+.fgroup>div{padding:2px 12px 8px}
+.frow{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+.frow:last-child{border-bottom:0}
+.frow .tick{width:30px;height:30px;border-radius:50%;border:2px solid var(--line);background:var(--card);flex:none;cursor:pointer;font-weight:900;color:#fff;font-size:16px}
+.frow.on .tick{background:var(--c);border-color:var(--c)}
+.frow .fe{font-size:20px;width:26px;text-align:center;flex:none}
+.frow .fn{flex:1;min-width:0;font-weight:700}
+.frow .fn div{font-size:12px;color:var(--muted);font-weight:600}
+.frow .rx{display:flex;gap:2px;flex:none}
+.frow .rx button{border:0;background:none;font-size:18px;padding:4px;border-radius:8px;cursor:pointer;opacity:.35;filter:grayscale(1)}
+.frow .rx button.sel{opacity:1;filter:none;background:var(--soft)}
 .ideas{display:flex;flex-wrap:wrap;gap:6px}
 .ideas button{border:1.5px dashed var(--line);background:var(--card);border-radius:999px;padding:7px 11px;font-weight:700;font-size:14px;cursor:pointer}
 .tag{display:inline-block;font-size:11px;font-weight:800;color:#b45309;background:#fef3c7;border-radius:6px;padding:1px 6px;margin-left:4px;vertical-align:1px}
@@ -228,17 +242,22 @@ const DIAPER = {wet:'💧 Wet',dirty:'💩 Dirty',mixed:'💧💩 Mixed',dry:'Dr
 const POO_COL = {yellow:'🟡 Yellow',green:'🟢 Green',brown:'🟤 Brown',black:'⚫ Black',red:'🔴 Red',white:'⚪ Pale'};
 const MILK = {breast:'🤱 Breast milk',formula:'🍼 Formula'};
 const TEXTURE = {puree:'🥄 Purée',mash:'🥔 Mashed',lumpy:'🧩 Lumpy',finger:'✋ Finger food'};
-// Starter foods, roughly in the order they're often offered. allergen: a common allergen.
-const FOODS = [
-  ['Pumpkin','🎃'],['Sweet potato','🍠'],['Carrot','🥕'],['Avocado','🥑'],['Banana','🍌'],['Apple','🍎'],['Pear','🍐'],
-  ['Baby rice cereal','🍚'],['Porridge','🥣'],['Potato','🥔'],['Peas','🫛'],['Broccoli','🥦'],['Zucchini','🥒'],['Cauliflower','🥬'],
-  ['Peach','🍑'],['Mango','🥭'],['Blueberries','🫐'],['Strawberries','🍓','allergen'],['Melon','🍈'],['Kiwi','🥝'],
-  ['Egg','🥚','allergen'],['Peanut butter','🥜','allergen'],['Yoghurt','🥛','allergen'],['Cheese','🧀','allergen'],
-  ['Toast fingers','🍞','allergen'],['Pasta','🍝','allergen'],['Fish','🐟','allergen'],['Prawns','🦐','allergen'],['Sesame (tahini)','🫘','allergen'],
-  ['Chicken','🍗'],['Beef','🥩'],['Lamb','🍖'],['Lentils','🫘'],['Spinach','🥬'],['Corn','🌽'],['Tomato','🍅'],['Capsicum','🫑'],
-  ['Mushroom','🍄'],['Beetroot','🟣'],['Tofu','⬜','allergen'],['Coconut','🥥'],['Orange','🍊'],['Grapes (quartered)','🍇'],['Watermelon','🍉'],
+// Foods by group. Third value: allergen note (shown as a tag).
+const FOOD_GROUPS = [
+  {k:'veg',name:'Vegetables',e:'🥕',c:'#16a34a',items:[['Asparagus','🌱'],['Beetroot','🟣'],['Broccoli','🥦'],['Butternut squash','🎃'],['Cabbage','🥬'],['Capsicum','🫑'],['Carrot','🥕'],['Cauliflower','🥦'],['Celery','🌿'],['Corn','🌽'],['Cucumber','🥒'],['Eggplant','🍆'],['Green beans','🫛'],['Kale','🥬'],['Leek','🧅'],['Mushroom','🍄'],['Onion','🧅'],['Parsnip','🥕'],['Potato','🥔'],['Pumpkin','🎃'],['Spinach','🥬'],['Sweet potato','🍠'],['Zucchini','🥒']]},
+  {k:'fruit',name:'Fruit',e:'🍎',c:'#f59e0b',items:[['Apple','🍎'],['Apricot','🍑'],['Avocado','🥑'],['Banana','🍌'],['Blueberry','🫐'],['Cherry','🍒'],['Coconut','🥥'],['Dragon fruit','🐉'],['Grape (quartered)','🍇'],['Kiwi','🥝'],['Mandarin','🍊'],['Mango','🥭'],['Melon','🍈'],['Nectarine','🍑'],['Orange','🍊'],['Papaya','🧡'],['Peach','🍑'],['Pear','🍐'],['Pineapple','🍍'],['Plum','🟣'],['Prune','🟤'],['Raspberry','🍓'],['Strawberry','🍓'],['Tomato','🍅'],['Watermelon','🍉']]},
+  {k:'grain',name:'Grains & cereals',e:'🌾',c:'#ca8a04',items:[['Baby rice cereal','🍚'],['Barley','🌾','Wheat/gluten'],['Bread / toast','🍞','Wheat'],['Couscous','🌾','Wheat'],['Millet','🌾'],['Oats / porridge','🥣'],['Pasta','🍝','Wheat'],['Polenta','🌽'],['Quinoa','🌾'],['Rice','🍚'],['Weet-Bix','🥣','Wheat']]},
+  {k:'meat',name:'Meat & poultry',e:'🍗',c:'#dc2626',items:[['Beef','🥩'],['Chicken','🍗'],['Lamb','🍖'],['Liver','🥩'],['Pork','🥓'],['Turkey','🦃']]},
+  {k:'sea',name:'Seafood',e:'🐟',c:'#0284c7',items:[['Barramundi','🐟','Fish'],['Cod','🐟','Fish'],['Crab','🦀','Shellfish'],['Prawns','🦐','Shellfish'],['Salmon','🐟','Fish'],['Sardines','🐟','Fish'],['Snapper','🐟','Fish'],['Trout','🐟','Fish'],['Tuna','🐟','Fish']]},
+  {k:'beans',name:'Beans & legumes',e:'🫘',c:'#be123c',items:[['Black beans','🫘'],['Butter beans','🫘'],['Cannellini beans','🫘'],['Chickpeas','🫘'],['Edamame','🫛','Soy'],['Kidney beans','🫘'],['Lentils','🫘'],['Peas','🫛'],['Peanut butter','🥜','Peanut'],['Tofu','⬜','Soy']]},
+  {k:'dairy',name:'Dairy & eggs',e:'🥛',c:'#7c3aed',items:[['Butter','🧈',"Cow's milk"],['Cheddar','🧀',"Cow's milk"],['Cottage cheese','🧀',"Cow's milk"],['Cream cheese','🧀',"Cow's milk"],['Egg','🥚','Egg'],['Goat cheese','🧀','Goat milk'],['Mozzarella','🧀',"Cow's milk"],['Ricotta','🧀',"Cow's milk"],['Yoghurt','🥛',"Cow's milk"]]},
+  {k:'nuts',name:'Nuts & seeds',e:'🥜',c:'#92400e',items:[['Almond butter','🌰','Tree nut'],['Cashew butter','🌰','Tree nut'],['Chia seeds','⚫'],['Hazelnut (ground)','🌰','Tree nut'],['Sesame / tahini','🫘','Sesame'],['Walnut (ground)','🌰','Tree nut']]},
 ];
-const FOOD_INFO = Object.fromEntries(FOODS.map(([n,e,a])=>[n.toLowerCase(),{name:n,emoji:e,allergen:!!a}]));
+// Ideas are offered in this order first: common first foods, then the rest of each group.
+const IDEA_ORDER = ['Pumpkin','Sweet potato','Carrot','Avocado','Banana','Apple','Pear','Baby rice cereal','Oats / porridge','Potato','Peas','Broccoli','Zucchini','Mango','Blueberry','Chicken','Beef','Yoghurt','Egg','Peanut butter','Salmon','Bread / toast','Lentils'];
+const FOODS = (()=>{ const all=FOOD_GROUPS.flatMap(g=>g.items.map(([n,e,a])=>[n,e,a,g.k])); const pos=n=>{const i=IDEA_ORDER.indexOf(n);return i<0?999:i}; return all.slice().sort((a,b)=>pos(a[0])-pos(b[0])); })();
+const FOOD_INFO = Object.fromEntries(FOODS.map(([n,e,a,g])=>[n.toLowerCase(),{name:n,emoji:e,allergen:!!a,tag:a||'',group:g}]));
+const foodSlug = n => String(n).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'food';
 const foodEmoji = n => (FOOD_INFO[String(n).toLowerCase()]||{}).emoji || '🍽️';
 const isAllergen = n => !!(FOOD_INFO[String(n).toLowerCase()]||{}).allergen;
 const entryFoods = e => Array.isArray(e.foods)&&e.foods.length ? e.foods : (e.food?String(e.food).split(/\s*[,+]\s*/).filter(Boolean):[]);
@@ -290,6 +309,7 @@ let tab = 'today';
 let histFilter = 'all';
 let chartRange = 7;
 let sheetState = null;
+let foodMarks = {};   // per food: {name, tried, date, reaction, group}
 let Sync = null;       // Supabase sync module (sync.js); false when not set up
 let userEmail = '';
 let unsubs = [];
@@ -373,6 +393,11 @@ const Store = {
     if(mode==='db'){ try{ await serial('entries/'+id, ()=>retryOnce(()=>db.doc('entries/'+id).delete())) }catch(err){handleWriteError(err)} }
     else lsSet('bt_entries', entries);
   },
+  async saveFood(slug, data){
+    foodMarks=Object.assign({}, foodMarks, {[slug]:data}); if(data===null) delete foodMarks[slug]; renderView();
+    if(mode==='db'){ try{ await serial('foods/'+slug, ()=>retryOnce(()=> data===null?db.doc('foods/'+slug).delete():db.doc('foods/'+slug).set(clean(data)))) }catch(err){handleWriteError(err)} }
+    else lsSet('bt_foods', foodMarks);
+  },
   async saveProfile(p){
     profile=Object.assign({}, profile, p); renderAll();
     if(mode==='db'){ try{ await serial('meta/profile', ()=>retryOnce(()=>db.doc('meta/profile').set(clean(profile)))) }catch(err){handleWriteError(err)} }
@@ -389,7 +414,7 @@ function sortEntries(){entries.sort((a,b)=>b.t-a.t)}
 
 function startLocal(){
   mode='local';
-  entries=lsGet('bt_entries',[]); profile=Object.assign(profile, lsGet('bt_profile',{})); timers=lsGet('bt_timers',{});
+  entries=lsGet('bt_entries',[]); profile=Object.assign(profile, lsGet('bt_profile',{})); timers=lsGet('bt_timers',{}); foodMarks=lsGet('bt_foods',{});
   sortEntries();
   notice(Sync===false?'Sync isn’t set up yet: entries are saved on this device only.':'Saving on this device only.');
   renderAll();
@@ -406,11 +431,12 @@ function startDb(d){
     renderAll(true);
   }, fail));
   unsubs.push(db.doc('meta/profile').onSnapshot(s=>{ if(s.exists) profile=Object.assign({name:'Baby',birth:'',units:'metric'}, s.data()); renderAll(true) }, ()=>{}));
+  unsubs.push(db.collection('foods').onSnapshot(s=>{ const m={}; s.docs.forEach(d=>m[d.id]=d.data()); foodMarks=m; if(tab==='foods') renderView(); }, ()=>{}));
   unsubs.push(db.doc('meta/timers').onSnapshot(s=>{ timers = s.exists ? clean(s.data()) : {}; renderTimers(); updateTicks(); if(tab==='today') renderView(); }, ()=>{}));
 }
 function stopDb(){
   unsubs.forEach(u=>{try{u()}catch(e){}}); unsubs=[];
-  db=null; mode='loading'; readOnly=false; entries=[]; timers={}; profile={name:'Baby',birth:'',units:'metric'};
+  db=null; mode='loading'; readOnly=false; entries=[]; timers={}; foodMarks={}; profile={name:'Baby',birth:'',units:'metric'};
   notice(''); renderAll();
 }
 
@@ -621,6 +647,9 @@ function foodStats(){
     for(const n of entryFoods(e)){ const k=n.toLowerCase(); let s=m.get(k);
       if(!s){s={name:(FOOD_INFO[k]||{}).name||n,count:0,first:e.t,last:e.t,reaction:null};m.set(k,s)}
       s.count++; if(e.t<s.first) s.first=e.t; if(e.t>=s.last){s.last=e.t; if(e.reaction) s.reaction=e.reaction} else if(!s.reaction&&e.reaction) s.reaction=e.reaction; } }
+  for(const [slug,f] of Object.entries(foodMarks)){ if(!f||!f.tried) continue; const k=String(f.name||'').toLowerCase(); if(!k) continue; let s=m.get(k);
+    if(!s){s={name:(FOOD_INFO[k]||{}).name||f.name,count:0,first:f.date||Date.now(),last:f.date||0,reaction:null};m.set(k,s)} }
+  for(const s of m.values()){ const f=foodMarks[foodSlug(s.name)]; if(f&&f.reaction) s.reaction=f.reaction; }
   return [...m.values()].sort((a,b)=>b.last-a.last);
 }
 function foodIdeas(n){ const tried=new Set(foodStats().map(s=>s.name.toLowerCase())); return FOODS.filter(([f])=>!tried.has(f.toLowerCase())).slice(0,n).map(([f])=>f); }
@@ -638,16 +667,33 @@ function foodPicker(selected, extra){
     <div class="addfood"><input type="text" name="s_other" placeholder="➕ Another food…" autocomplete="off"><button type="button" class="btn sm" data-add-food>Add</button></div>
     <p class="hint" style="text-align:left;font-weight:600">⚠️ marks common allergens: offer one new one at a time.</p>`;
 }
+let foodFilter='all', openGroups=new Set();
+const REACT_ICON={liked:'😋',neutral:'😐',disliked:'😖',allergy:'⚠️'};
 function viewFoods(){
-  const st=foodStats(), n=st.length, goal=100;
-  const ideas=foodIdeas(12);
-  const react=r=>r==='liked'?'😋':r==='disliked'?'😖':r==='allergy'?'⚠️':r==='neutral'?'😐':'';
-  const top=`<div class="card"><h3>🥣 Foods tried</h3><div style="display:flex;align-items:baseline;gap:8px"><b style="font-size:34px;font-weight:900;color:${CATS.feed.color}">${n}</b><span class="muted" style="font-weight:700">of ${goal} foods before 1 🎂</span></div>
-    <div class="progress"><i style="width:${Math.min(100,n/goal*100)}%"></i></div>
-    <button class="btn primary" style="--c:${CATS.feed.color};width:100%;padding:13px;margin-top:8px" data-log-solids>+ Log a meal</button></div>`;
-  const next=`<div class="card"><h3>✨ Try next</h3>${ideas.length?`<div class="ideas">${ideas.map(f=>`<button data-try-food="${esc(f)}">${foodEmoji(f)} ${esc(f)}${isAllergen(f)?' ⚠️':''}</button>`).join('')}</div><p class="hint" style="text-align:left;margin-top:10px">Tap one to log it. ⚠️ = common allergen: offer one new one at a time, earlier in the day.</p>`:'<div class="empty">🎉 He’s tried every food on the list!</div>'}</div>`;
-  const list=`<div class="card"><h3>⭐ What he’s had</h3>${n?st.map(s=>`<div class="food"><span class="fe">${foodEmoji(s.name)}</span><div class="fn">${esc(s.name)}${isAllergen(s.name)?'<span class="tag">allergen</span>':''}<div>${s.count}× · last ${ago(s.last)} · first ${fmtDate(s.first)}</div></div><span class="fr">${react(s.reaction)}</span></div>`).join(''):'<div class="empty">No solids logged yet. Tap a food above to start 🥄</div>'}</div>`;
-  return top+next+list;
+  const stats=new Map(foodStats().map(x=>[x.name.toLowerCase(),x]));
+  const customs=Object.values(foodMarks).filter(f=>f&&f.name&&!FOOD_INFO[f.name.toLowerCase()]);
+  const mealOnly=[...stats.values()].filter(x=>!FOOD_INFO[x.name.toLowerCase()]&&!customs.some(c=>c.name.toLowerCase()===x.name.toLowerCase())).map(x=>({name:x.name,group:'other'}));
+  const groups=FOOD_GROUPS.concat([{k:'other',name:'Other foods',e:'🍽️',c:'#64748b',items:customs.concat(mealOnly).map(f=>[f.name,'🍽️',''])}]);
+  const total=FOODS.length+customs.length+mealOnly.length, tried=stats.size;
+  const row=([n,e,tag])=>{ const st=stats.get(n.toLowerCase()), on=!!st, r=st&&st.reaction, slug=foodSlug(n);
+    if(foodFilter==='todo'&&on) return ''; if(foodFilter==='react'&&!(r==='allergy'||r==='disliked')) return '';
+    return `<div class="frow ${on?'on':''}"><button class="tick" data-tick-food="${esc(n)}" aria-label="Tried ${esc(n)}">${on?'✓':''}</button>
+      <span class="fe">${e}</span><div class="fn">${esc(n)}${tag?`<span class="tag">${esc(tag)}</span>`:''}${on?`<div>${st.count?st.count+'× · last '+ago(st.last):'tried '+fmtDate(st.first)}</div>`:''}</div>
+      ${on?`<div class="rx">${Object.entries(REACT_ICON).map(([k,ic])=>`<button class="${r===k?'sel':''}" data-react-food="${esc(n)}" data-r="${k}" aria-label="${k}">${ic}</button>`).join('')}</div>`:''}</div>`; };
+  const cards=groups.map(g=>{ if(g.k==='other'&&!g.items.length&&foodFilter!=='all') return '';
+    const done=g.items.filter(([n])=>stats.has(n.toLowerCase())).length, rows=g.items.map(row).join('');
+    if(foodFilter!=='all'&&!rows) return '';
+    const open=openGroups.has(g.k)||foodFilter!=='all';
+    return `<div class="card fgroup" style="--c:${g.c}"><button class="fghead" data-fgroup="${g.k}"><span>${g.e} ${g.name}</span><span class="cnt">${done}/${g.items.length} ${open?'▾':'▸'}</span></button>
+      ${open?`<div>${rows}${g.k==='other'?`<div class="addfood"><input type="text" id="newFood" placeholder="➕ Add a food…"><button class="btn sm" data-new-food>Add</button></div>`:''}</div>`:''}</div>`; }).join('');
+  const chips=[['all','All'],['todo','Not tried yet'],['react','😖⚠️ Reactions']].map(([k,l])=>`<button class="chip ${foodFilter===k?'on':''}" data-ffilter="${k}">${l}</button>`).join('');
+  const ideas=foodIdeas(8);
+  return `<div class="card"><h3>🥣 Foods tried</h3><div style="display:flex;align-items:baseline;gap:8px"><b style="font-size:34px;font-weight:900;color:${CATS.feed.color}">${tried}</b><span class="muted" style="font-weight:700">of ${total} · aim for 100 before 1 🎂</span></div>
+    <div class="progress"><i style="width:${Math.min(100,tried)}%"></i></div>
+    <button class="btn primary" style="--c:${CATS.feed.color};width:100%;padding:13px;margin-top:8px" data-log-solids>+ Log a meal</button>
+    ${ideas.length?`<div class="subhead">✨ Try next</div><div class="ideas">${ideas.map(f=>`<button data-try-food="${esc(f)}">${foodEmoji(f)} ${esc(f)}${isAllergen(f)?' ⚠️':''}</button>`).join('')}</div>`:''}
+    <p class="hint" style="text-align:left;margin-top:10px">Tick a food once he’s tried it, then tap how it went: 😋 liked · 😐 OK · 😖 not keen · ⚠️ reaction. Tagged foods are common allergens: offer one new one at a time.</p></div>
+    <div class="chips">${chips}</div>${cards}`;
 }
 
 /* ---------- sheet form builders ---------- */
@@ -879,7 +925,7 @@ function exportCSV(){
 
 /* ---------- backup / restore ---------- */
 function downloadBackup(){
-  const data={app:'baby-tracker',version:1,exported:new Date().toISOString(),profile,entries};
+  const data={app:'baby-tracker',version:1,exported:new Date().toISOString(),profile,entries,foods:foodMarks};
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,1)],{type:'application/json'}));
   a.download='baby-tracker-'+dayKey(Date.now())+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 }
@@ -891,6 +937,7 @@ async function restoreBackup(file){
   const have=new Set(entries.map(e=>e.id)); const fresh=list.filter(e=>!have.has(e.id));
   if(mode==='db'&&Sync){ await Sync.importEntries(fresh); }
   else { entries.push(...fresh); sortEntries(); lsSet('bt_entries',entries); renderAll(); }
+  if(data.foods&&typeof data.foods==='object') for(const [k,v] of Object.entries(data.foods)) if(v&&v.name&&!foodMarks[k]) Store.saveFood(k,clean(v));
   if(data.profile&&typeof data.profile==='object'&&(profile.name||'Baby')==='Baby'&&!profile.birth) Store.saveProfile(clean(data.profile));
   closeSheet(); toast(`Imported ${fresh.length} ${fresh.length===1?'entry':'entries'}`+(list.length>fresh.length?` (${list.length-fresh.length} already here)`:''));
 }
@@ -904,6 +951,16 @@ document.addEventListener('click',ev=>{
   if(d.tab){tab=d.tab;document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.toggle('on',b===t));renderView();window.scrollTo(0,0);return}
   if(d.add){openSheet(d.add);return}
   if(d.ms){openSheet('milestone',null,{msKey:d.ms});return}
+  if(d.fgroup){openGroups.has(d.fgroup)?openGroups.delete(d.fgroup):openGroups.add(d.fgroup);renderView();return}
+  if(d.ffilter){foodFilter=d.ffilter;renderView();return}
+  if(d.tickFood){if(!Store.ready()) return; const n=d.tickFood, slug=foodSlug(n), cur=foodMarks[slug], st=foodStats().find(x=>x.name.toLowerCase()===n.toLowerCase());
+    if(st&&st.count){toast(`🥣 Logged in ${st.count} meal${st.count>1?'s':''}: delete those to untick`);return}
+    if(cur&&cur.tried){ Store.saveFood(slug, FOOD_INFO[n.toLowerCase()]?null:Object.assign({},cur,{tried:false})); toast('Unticked '+n); }
+    else { Store.saveFood(slug,{name:n,tried:true,date:Date.now(),reaction:cur&&cur.reaction||null}); toast(foodEmoji(n)+' '+n+' ticked off'); }
+    return}
+  if(d.reactFood){if(!Store.ready()) return; const n=d.reactFood, slug=foodSlug(n), cur=foodMarks[slug]||{name:n,tried:true,date:Date.now()};
+    Store.saveFood(slug,Object.assign({},cur,{reaction:cur.reaction===d.r?null:d.r})); return}
+  if(d.newFood!==undefined){if(!Store.ready()) return; const n=$('#newFood').value.trim(); if(!n) return; Store.saveFood(foodSlug(n),{name:n,tried:true,date:Date.now(),reaction:null}); toast('🍽️ Added '+n); return}
   if(d.tryFood){openSheet('feed',null,{sub:'solids',pre:[d.tryFood]});return}
   if(d.logSolids!==undefined){openSheet('feed',null,{sub:'solids'});return}
   if(d.addFood!==undefined){const inp=$('#sheetForm [name=s_other]');const n=inp.value.trim();if(!n) return;
