@@ -103,7 +103,7 @@ nav.tabs button.on .e{filter:none;opacity:1}
 .sheet-foot .primary{flex:1;padding:13px}
 .field{display:block;margin:12px 0}
 .flabel{display:block;font-size:13px;font-weight:800;color:var(--muted);margin-bottom:6px}
-input[type=text],input[type=number],input[type=datetime-local],input[type=date],textarea,select{width:100%;border:1.5px solid var(--line);background:var(--card);border-radius:12px;padding:11px 12px;outline:none;min-height:46px}
+input[type=text],input[type=password],input[type=number],input[type=datetime-local],input[type=date],textarea,select{width:100%;border:1.5px solid var(--line);background:var(--card);border-radius:12px;padding:11px 12px;outline:none;min-height:46px}
 input:focus,textarea:focus,select:focus{border-color:var(--c,var(--accent))}
 textarea{resize:vertical}
 .seg{display:flex;flex-wrap:wrap;gap:6px}
@@ -238,6 +238,13 @@ textarea{resize:vertical}
     <div class="err" id="loginErr"></div>
     <button type="submit" class="btn primary" style="width:100%;padding:14px">Sign in</button>
     <p class="hint" style="margin-top:14px">Forgot your password? Ask whoever set up the tracker to reset it in Supabase.</p>
+  </form>
+  <form id="unlockForm" autocomplete="off" hidden>
+    <label class="field"><span class="flabel">🔒 Family passphrase</span><input type="password" name="pass" autocomplete="off" required></label>
+    <div class="err" id="unlockErr"></div>
+    <button type="submit" class="btn primary" style="width:100%;padding:14px">Unlock</button>
+    <p class="hint" style="margin-top:14px">Your tracker is scrambled with a family passphrase. Enter it once on this phone and it will be remembered.</p>
+    <button type="button" class="btn link" data-signout style="width:100%">Sign out</button>
   </form>
 </div></div>
 <input type="file" id="importFile" hidden>
@@ -874,6 +881,7 @@ function renderSheet(){
   const st=sheetState; if(!st) return;
   if(st.type==='settings') return renderSettings();
   if(st.type==='serve') return renderServe();
+  if(st.type==='pass') return renderPass();
   const c=CATS[st.type], e=st.entry||{};
   $('#sheet').innerHTML=`<form id="sheetForm" style="--c:${c.color}" autocomplete="off">
     <div class="sheet-head"><span class="sicon">${c.icon}</span><h2>${e.id?'Edit ':''}${c.label}</h2><button type="button" class="x" data-close>✕</button></div>
@@ -898,6 +906,20 @@ function renderServe(){
       <button type="button" class="btn primary" style="--c:${CATS.feed.color};width:100%;padding:13px;margin-top:6px" data-try-food="${esc(n)}">+ Log a meal with ${esc(n)}</button>
     </div></div>`;
 }
+function renderPass(){
+  const on=Sync.encryptionState()==='on';
+  $('#sheet').innerHTML=`<form id="passForm" style="--c:var(--accent)" autocomplete="off">
+    <div class="sheet-head"><span class="sicon" style="--c:var(--accent)">🔒</span><h2>${on?'Change':'Set up'} family passphrase</h2><button type="button" class="x" data-close>✕</button></div>
+    <div class="sheet-body">
+      <p class="gnote">Pick something you'll both remember, like a short sentence. Each phone asks for it once, then remembers it.</p>
+      ${field('New passphrase',`<input type="password" name="p1" minlength="8" required autocomplete="new-password">`)}
+      ${field('Type it again',`<input type="password" name="p2" minlength="8" required autocomplete="new-password">`)}
+      <label class="field" style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" name="ok" required style="width:22px;height:22px;flex:none;margin-top:2px"><span style="font-weight:700">I've written it down somewhere safe. If we both forget it, the data can't be recovered.</span></label>
+      ${on?'<p class="hint" style="text-align:left">The other phone will ask for the new passphrase next time it opens.</p>':''}
+      <div class="err" id="passErr" style="color:#e5484d;font-weight:700;min-height:20px"></div>
+    </div>
+    <div class="sheet-foot"><button type="submit" class="btn primary">${on?'Change passphrase':'Turn on'}</button></div></form>`;
+}
 function openServe(n){ sheetState={type:'serve',food:n}; renderSheet(); $('#sheetWrap').classList.add('open'); }
 function renderSettings(){
   $('#sheet').innerHTML=`<form id="settingsForm" style="--c:var(--accent)" autocomplete="off">
@@ -911,6 +933,7 @@ function renderSettings(){
       ${field('Export',`<button type="button" class="btn ghost" data-export style="width:100%">Copy all entries as CSV</button><button type="button" class="btn ghost" data-backup style="width:100%;margin-top:8px">Download backup (JSON)</button>`)}
       ${field('Import',`<button type="button" class="btn ghost" data-import style="width:100%">Restore backup or old app file (.json / .abt)</button>`)}
       <p class="hint">${mode==='db'?'Entries sync between everyone signed in.':'Entries are saved on this device only.'}</p>
+      ${userEmail&&Sync&&Sync.encryptionState?field('🔒 Privacy',Sync.encryptionState()==='on'?`<p class="hint" style="text-align:left;margin:0 0 8px">✅ Family passphrase is on. Entries are scrambled on this phone before they're uploaded.</p><button type="button" class="btn ghost" data-pass-setup style="width:100%">Change family passphrase</button>`:`<p class="hint" style="text-align:left;margin:0 0 8px">Add a family passphrase so entries are scrambled on your phones and nobody else can read them, not even Supabase.</p><button type="button" class="btn ghost" data-pass-setup style="width:100%">Set up family passphrase</button>`):''}
       ${userEmail?`<p class="hint">Signed in as ${esc(userEmail)}</p><button type="button" class="btn ghost" data-signout style="width:100%">Sign out</button>`:''}
     </div>
     <div class="sheet-foot"><button type="submit" class="btn primary">Save</button></div></form>`;
@@ -1100,6 +1123,7 @@ document.addEventListener('click',ev=>{
     Store.saveFood(slug,Object.assign({},cur,{reaction:cur.reaction===d.r?null:d.r})); return}
   if(d.newFood!==undefined){if(!Store.ready()) return; const n=$('#newFood').value.trim(); if(!n) return; Store.saveFood(foodSlug(n),{name:n,tried:true,date:Date.now(),reaction:null}); toast('🍽️ Added '+n); return}
   if(d.serve){openServe(d.serve);return}
+  if(d.passSetup!==undefined){sheetState={type:'pass'};renderSheet();$('#sheetWrap').classList.add('open');return}
   if(d.tryFood){openSheet('feed',null,{sub:'solids',pre:[d.tryFood]});return}
   if(d.logSolids!==undefined){openSheet('feed',null,{sub:'solids'});return}
   if(d.addFood!==undefined){const inp=$('#sheetForm [name=s_other]');const n=inp.value.trim();if(!n) return;
@@ -1133,6 +1157,16 @@ document.addEventListener('submit',ev=>{
   if(ev.target.id==='settingsForm'){const f=ev.target;if(mode==='loading'){toast('Still connecting, one moment…');return} if(readOnly){toast('This tracker is view-only for you.');return}
     Store.saveProfile({name:val(f,'name').trim()||'Baby',birth:val(f,'birth'),units:val(f,'units')||'metric',emoji:val(f,'emoji')||'👶'});closeSheet();toast('Saved');return}
   if(ev.target.id==='sheetForm') onSubmit(ev.target);
+  if(ev.target.id==='passForm'){const f=ev.target, btn=f.querySelector('[type=submit]'), p1=f.elements.p1.value, p2=f.elements.p2.value;
+    if(p1.length<8){$('#passErr').textContent='Use at least 8 characters.';return}
+    if(p1!==p2){$('#passErr').textContent='The two passphrases don’t match.';return}
+    btn.disabled=true;btn.textContent='Scrambling '+entries.length.toLocaleString()+' entries…';$('#passErr').textContent='';
+    Sync.setPassphrase(p1).then(()=>{closeSheet();toast('🔒 Family passphrase is on');}).catch(e=>{
+      $('#passErr').textContent=e&&e.code==='network'?'You need a connection to do this. Try again when you’re online.':'Something went wrong: '+(e&&e.message||e)+'. Nothing was lost; try again.';
+      btn.disabled=false;btn.textContent='Try again';});return}
+  if(ev.target.id==='unlockForm'){const f=ev.target, btn=f.querySelector('[type=submit]');$('#unlockErr').textContent='';btn.disabled=true;btn.textContent='Unlocking…';
+    Sync.unlock(f.elements.pass.value).then(ok=>{ if(!ok) $('#unlockErr').textContent='That passphrase isn’t right.'; else f.reset(); })
+      .catch(()=>{$('#unlockErr').textContent='Couldn’t check it. Are you online?'}).finally(()=>{btn.disabled=false;btn.textContent='Unlock'});return}
   if(ev.target.id==='loginForm'){const f=ev.target, btn=f.querySelector('[type=submit]');$('#loginErr').textContent='';btn.disabled=true;btn.textContent='Signing in…';
     Sync.signIn(f.elements.email.value.trim(), f.elements.password.value).catch(e=>{
       const c=e&&e.code||'';$('#loginErr').textContent=/invalid-credential|wrong-password|user-not-found|invalid-email/.test(c)?'That email or password isn’t right.':c.includes('too-many-requests')?'Too many tries. Wait a minute and try again.':c.includes('network')?'No connection. Check your internet and try again.':'Couldn’t sign in. Try again.';
@@ -1159,6 +1193,13 @@ applyTheme();
 
 /* ---------- boot ---------- */
 // Entries logged on this phone before sync was set up are sent up once.
+// The sign-in screen doubles as the passphrase screen when this phone hasn't been unlocked yet.
+function showLock(locked){
+  $('#loginForm').hidden=locked; $('#unlockForm').hidden=!locked;
+  $('#login p').textContent=locked?'Enter your family passphrase to open the tracker.':'Sign in to see and log your baby’s day.';
+  $('#login').classList.toggle('show',locked);
+  if(locked) setTimeout(()=>$('#unlockForm [name=pass]').focus(),50);
+}
 function moveLocalEntries(){
   const old=lsGet('bt_entries',[]); if(!old.length) return;
   Sync.importEntries(old.filter(e=>e&&e.id&&ENTRY_TYPES.has(e.type)).map(clean));
@@ -1170,9 +1211,10 @@ renderAll();
   if(!Sync){ startLocal(); return; }
   Sync.init(handleWriteError);
   Sync.onUser(u=>{
-    if(u){ userEmail=u.email||''; $('#login').classList.remove('show'); if(mode!=='db'){ startDb(Sync.db); moveLocalEntries(); } }
-    else { userEmail=''; if(mode==='db') stopDb(); $('#login').classList.add('show'); }
+    if(u){ userEmail=u.email||''; showLock(Sync.encryptionState()==='locked'); if(mode!=='db'){ startDb(Sync.db); moveLocalEntries(); } }
+    else { userEmail=''; if(mode==='db') stopDb(); showLock(false); $('#login').classList.add('show'); }
   });
+  Sync.onCrypto(st=>{ if(userEmail) showLock(st==='locked'); if(sheetState&&sheetState.type==='settings') renderSheet(); });
 })();
 if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
