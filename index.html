@@ -188,7 +188,7 @@ textarea{resize:vertical}
   <button data-tab="history"><span class="e">📋</span>History</button>
   <button data-tab="foods"><span class="e">🥣</span>Foods</button>
   <button data-tab="charts"><span class="e">📊</span>Charts</button>
-  <button data-tab="growth"><span class="e">📏</span>Growth</button>
+  <button data-tab="milestones"><span class="e">🌟</span>Milestones</button>
 </div></nav>
 <div id="sheetWrap"><div class="backdrop" data-close></div><div class="sheet" id="sheet"></div></div>
 <div id="toast"></div>
@@ -239,7 +239,39 @@ const entryFoods = e => Array.isArray(e.foods)&&e.foods.length ? e.foods : (e.fo
 const REACT = {liked:'😋 Liked',neutral:'😐 OK',disliked:'😖 Disliked',allergy:'⚠️ Reaction'};
 const HEALTH = {medicine:'💊 Medicine',temp:'🌡️ Temp',vaccine:'💉 Vaccine',symptom:'🤒 Symptom'};
 const ACTS = {bath:'🛁 Bath',tummy:'🤸 Tummy time',outdoor:'🌳 Outdoors',play:'🧸 Play',story:'📖 Story',other:'✨ Other'};
-const MILESTONES = ['First smile','Laughed','Held head up','Rolled over','Sat up','First tooth','Crawled','First word','Pulled to stand','First steps','Slept through the night','First solid food'];
+// Typical age windows in months (wide on purpose: every baby goes at their own pace).
+const MS_GROUPS = [['0–3 months','👶'],['4–6 months','🧸'],['6–9 months','🐛'],['9–12 months','👋'],['12–18 months','👣'],['18–24 months','🏃']];
+const MS_LIST = [
+  {g:0,k:'smile',t:'First smile',e:'😊',a:[1.5,3],al:[]},
+  {g:0,k:'eyes',t:'Follows things with eyes',e:'👀',a:[1,3],al:[]},
+  {g:0,k:'coo',t:'Coos and gurgles',e:'🗣️',a:[1.5,4],al:[]},
+  {g:0,k:'head',t:'Holds head up',e:'💪',a:[2,4],al:['held head up']},
+  {g:1,k:'laugh',t:'First laugh',e:'😂',a:[3,5],al:['laughed']},
+  {g:1,k:'reach',t:'Reaches for toys',e:'🧸',a:[3,6],al:[]},
+  {g:1,k:'roll',t:'Rolls over',e:'🔄',a:[4,7],al:['rolled over']},
+  {g:1,k:'sitsup',t:'Sits with support',e:'🪑',a:[4,6],al:[]},
+  {g:1,k:'solid',t:'First solid food',e:'🥄',a:[4,7],al:[]},
+  {g:2,k:'sit',t:'Sits on his own',e:'🧘',a:[6,9],al:['sat up']},
+  {g:2,k:'babble',t:'Babbles (ba-ba, da-da)',e:'💬',a:[6,9],al:[]},
+  {g:2,k:'tooth',t:'First tooth',e:'🦷',a:[4,12],al:[]},
+  {g:2,k:'crawl',t:'Crawls',e:'🐛',a:[6,10],al:['crawled']},
+  {g:3,k:'pull',t:'Pulls to stand',e:'🧗',a:[8,11],al:['pulled to stand']},
+  {g:3,k:'pincer',t:'Picks up with finger and thumb',e:'🤏',a:[8,11],al:[]},
+  {g:3,k:'wave',t:'Waves bye-bye',e:'👋',a:[8,12],al:[]},
+  {g:3,k:'clap',t:'Claps',e:'👏',a:[8,12],al:[]},
+  {g:3,k:'cruise',t:'Cruises along furniture',e:'🛋️',a:[9,13],al:[]},
+  {g:3,k:'word',t:'First word',e:'🗨️',a:[10,14],al:[]},
+  {g:4,k:'stand',t:'Stands on his own',e:'🧍',a:[10,14],al:[]},
+  {g:4,k:'steps',t:'First steps',e:'👣',a:[9,15],al:[]},
+  {g:4,k:'point',t:'Points at things',e:'👉',a:[11,15],al:[]},
+  {g:4,k:'walk',t:'Walks on his own',e:'🚶',a:[12,17],al:[]},
+  {g:4,k:'cup',t:'Drinks from a cup',e:'🥤',a:[12,18],al:[]},
+  {g:5,k:'run',t:'Runs',e:'🏃',a:[15,24],al:[]},
+  {g:5,k:'kick',t:'Kicks a ball',e:'⚽',a:[18,24],al:[]},
+  {g:5,k:'phrase',t:'Two-word phrases',e:'💭',a:[18,26],al:[]},
+];
+const MILESTONES = MS_LIST.map(m=>m.t).concat(['Slept through the night','First haircut','First holiday']);
+function msFor(e){ const t=String(e.title||'').toLowerCase(); return MS_LIST.find(m=>m.k===e.key||m.t.toLowerCase()===t||m.al.includes(t)); }
 
 /* ---------- state ---------- */
 let entries = [];
@@ -471,7 +503,7 @@ function renderView(){
   else if(tab==='history') v.innerHTML=viewHistory();
   else if(tab==='charts') v.innerHTML=viewCharts();
   else if(tab==='foods') v.innerHTML=viewFoods();
-  else v.innerHTML=viewGrowth();
+  else v.innerHTML=viewMilestones();
   updateTicks();
 }
 function tileSub(type){
@@ -527,7 +559,8 @@ function barChart(title, days, series, fmt, avgFmt){
   return `<div class="chart"><div class="cap"><b>${title}</b><span>avg ${(avgFmt||fmt)(avg)}/day</span></div><svg viewBox="0 0 ${W} ${H}">${grid}${bars}${labels}</svg>${legend}</div>`;
 }
 function niceMax(m){const p=Math.pow(10,Math.floor(Math.log10(m)));const f=m/p;return (f<=1?1:f<=2?2:f<=5?5:10)*p}
-function viewCharts(){
+function viewCharts(){ return viewChartsOnly()+growthCharts(); }
+function viewChartsOnly(){
   const t0=startOfDay(Date.now()); const days=[];for(let i=chartRange-1;i>=0;i--) days.push(addDays(t0,-i));
   const S=days.map(daySummary);
   const seg=`<div class="seg" style="--c:var(--ink);margin-bottom:12px">${[7,14,30].map(n=>`<label><input type="radio" name="range" value="${n}" ${chartRange===n?'checked':''}><span>${n} days</span></label>`).join('')}</div>`;
@@ -552,18 +585,37 @@ function lineChart(title, pts, fmt, color){
   const last=pts[pts.length-1];
   return `<div class="chart"><div class="cap"><b>${title}</b><span>latest ${fmt(last.v,true)}</span></div><svg viewBox="0 0 ${W} ${H}">${grid}<path d="${path}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round"/>${pts.map(p=>`<circle cx="${X(p.t)}" cy="${Y(p.v)}" r="3.5" fill="${color}"><title>${dl(p.t)}: ${fmt(p.v,true)}</title></circle>`).join('')}<text x="${L}" y="${H-5}" font-size="10" fill="currentColor" opacity=".55">${dl(x0)}</text><text x="${W-R}" y="${H-5}" text-anchor="end" font-size="10" fill="currentColor" opacity=".55">${dl(x1)}</text></svg></div>`;
 }
-function viewGrowth(){
+function growthCharts(){
   const g=entries.filter(e=>e.type==='growth').slice().sort((a,b)=>a.t-b.t);
   const w=g.filter(e=>e.weight!=null).map(e=>({t:e.t,v:+U.wOut(e.weight)}));
   const l=g.filter(e=>e.length!=null).map(e=>({t:e.t,v:+U.lOut(e.length)}));
   const h=g.filter(e=>e.head!=null).map(e=>({t:e.t,v:+U.lOut(e.head)}));
   const f=(u,dp)=>(v,full)=>(+v).toFixed(full?dp:1)+(full?' '+u:'');
-  const ms=entries.filter(e=>e.type==='milestone');
-  return `<button class="btn primary" style="--c:${CATS.growth.color};width:100%;padding:14px;margin-bottom:12px" data-add="growth">+ Add measurement</button>`+
+  return `<h3 style="margin:18px 4px 8px;font-size:15px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.06em">📏 Growth</h3><button class="btn primary" style="--c:${CATS.growth.color};width:100%;padding:14px;margin-bottom:12px" data-add="growth">+ Add measurement</button>`+
   `<div class="card">${lineChart('⚖️ Weight',w,f(U.wUnit(),2),'#8b5cf6')}</div>`+
   `<div class="card">${lineChart('📏 Length',l,f(U.lUnit(),1),'#a78bfa')}</div>`+
-  `<div class="card">${lineChart('🧠 Head circumference',h,f(U.lUnit(),1),'#c4b5fd')}</div>`+
-  `<div class="card"><h3>⭐ Milestones</h3>${ms.length?`<div class="list">${ms.map(e=>itemHTML(e,true)).join('')}</div>`:'<div class="empty">No milestones yet</div>'}<button class="btn ghost" style="width:100%;margin-top:8px" data-add="milestone">+ Add milestone</button></div>`;
+  `<div class="card">${lineChart('🧠 Head circumference',h,f(U.lUnit(),1),'#c4b5fd')}</div>`;
+}
+
+/* ---------- milestones ---------- */
+function ageMonths(t){ if(!profile.birth) return null; const b=new Date(profile.birth+'T00:00'); if(isNaN(b)) return null; return (t-b.getTime())/(30.44*86400000); }
+function ageLabel(mo){ if(mo==null||mo<0) return ''; if(mo<3) return Math.max(0,Math.round(mo*4.35))+' wk'; if(mo<24) return Math.floor(mo)+' mo'; const y=Math.floor(mo/12),m=Math.floor(mo%12); return y+' yr'+(m?' '+m+' mo':''); }
+const rangeLabel = a => `usually ${a[0]}–${a[1]} months`;
+function viewMilestones(){
+  const done=new Map(), own=[];
+  for(const e of entries){ if(e.type!=='milestone') continue; const m=msFor(e); if(m){ const d=done.get(m.k); if(!d||e.t<d.t) done.set(m.k,e); } else own.push(e); }
+  const nowMo=ageMonths(Date.now());
+  const next=nowMo==null?[]:MS_LIST.filter(m=>!done.has(m.k)&&m.a[0]<=nowMo+1.5&&m.a[1]>=nowMo).sort((a,b)=>a.a[0]-b.a[0]).slice(0,3);
+  const row=m=>{ const e=done.get(m.k);
+    return e?`<button class="item" data-edit="${esc(e.id)}" style="--c:${CATS.milestone.color}"><span class="ic">${m.e}</span><span class="it"><div class="t1">${esc(m.t)}</div><div class="t2">✅ ${fmtDate(e.t)}${ageMonths(e.t)!=null?' · at '+ageLabel(ageMonths(e.t)):''}${e.notes?' · “'+esc(e.notes)+'”':''}</div></span></button>`
+            :`<div class="item" style="--c:${CATS.milestone.color};cursor:default"><span class="ic" style="filter:grayscale(.7);opacity:.6">${m.e}</span><span class="it"><div class="t1" style="color:var(--muted)">${esc(m.t)}</div><div class="t2">${rangeLabel(m.a)}</div></span><button class="btn sm ghost" data-ms="${m.k}">Tick ✓</button></div>`; };
+  const top=`<div class="card"><h3>🌟 Milestones</h3><div style="display:flex;align-items:baseline;gap:8px"><b style="font-size:34px;font-weight:900;color:${CATS.milestone.color}">${done.size}</b><span class="muted" style="font-weight:700">of ${MS_LIST.length} reached</span></div>
+    <div class="progress"><i style="width:${done.size/MS_LIST.length*100}%;background:linear-gradient(90deg,#fde047,#eab308)"></i></div>
+    ${nowMo==null?'<p class="hint" style="text-align:left">Add his birth date in ⚙️ to see what’s coming up and how old he was for each one.</p>':next.length?`<div class="subhead">🔜 Coming up around now</div><div class="ideas">${next.map(m=>`<button data-ms="${m.k}">${m.e} ${esc(m.t)}</button>`).join('')}</div>`:''}
+    <p class="hint" style="text-align:left;margin-top:10px">Ages are rough guides only: every baby goes at their own pace 💛</p></div>`;
+  const groups=MS_GROUPS.map(([g,ic],i)=>`<div class="card" style="padding:12px 12px 4px"><h3>${ic} ${g}</h3><div class="list">${MS_LIST.filter(m=>m.g===i).map(row).join('')}</div></div>`).join('');
+  const mine=`<div class="card"><h3>✨ Your own moments</h3>${own.length?`<div class="list">${own.sort((a,b)=>b.t-a.t).map(e=>itemHTML(e,true)).join('')}</div>`:'<div class="empty">First haircut, first beach trip… add anything you want to remember.</div>'}<button class="btn ghost" style="width:100%;margin-top:8px" data-add="milestone">+ Add a moment</button></div>`;
+  return top+groups+mine;
 }
 
 /* ---------- foods ---------- */
@@ -681,8 +733,9 @@ const BUILD = {
       ${last.weight!=null&&!e.id?`<p class="hint">Last: ${describe(last).d} (${fmtDate(last.t)})</p>`:''}
       ${timeField('g_t',e.t||Date.now(),'Date')}`;
   },
-  milestone(e){
-    return `${field('Milestone',`<input type="text" name="m_title" list="ms" placeholder="e.g. First smile" value="${esc(e.title||'')}">`)}${datalist('ms',MILESTONES)}
+  milestone(e,st){
+    const preset=st.msKey?MS_LIST.find(m=>m.k===st.msKey):null;
+    return `${preset?`<p class="hint" style="font-size:16px;margin:10px 0">${preset.e} ${esc(preset.t)}</p>`:''}${field('Milestone',`<input type="text" name="m_title" list="ms" placeholder="e.g. First smile" value="${esc(e.title||(preset?preset.t:''))}">`,preset?'hidden':'')}${datalist('ms',MILESTONES)}
       ${timeField('m_t',e.t||Date.now(),'Date')}`;
   },
 };
@@ -692,7 +745,7 @@ function openSheet(type, entry=null, opts={}){
   if(type!=='settings' && !entry && !Store.ready()) return;
   let sub=entry?.sub||opts.sub||DEFAULT_SUB[type];
   if(type==='feed'&&!entry&&!opts.sub){ const l=lastOf('feed'); sub=timers.nursing?'nursing':(l?.sub||'nursing'); }
-  sheetState={type, entry, sub, manual:false, pending:opts.pending||null, delArmed:false, pre:opts.pre||null, extra:[]};
+  sheetState={type, entry, sub, manual:false, pending:opts.pending||null, delArmed:false, pre:opts.pre||null, extra:[], msKey:opts.msKey||null};
   renderSheet();
   $('#sheetWrap').classList.add('open');
 }
@@ -779,7 +832,8 @@ function onSubmit(f){
       out=base(st,f,{weight:w,length:l,head:h,t:fromLocalInput(val(f,'g_t'))});break;}
     case 'milestone':{
       const title=val(f,'m_title').trim(); if(!title){toast('Name the milestone');return}
-      out=base(st,f,{title,t:fromLocalInput(val(f,'m_t'))});break;}
+      const known=msFor({title,key:st.msKey})||msFor({title});
+      out=base(st,f,{title,key:known?known.k:null,t:fromLocalInput(val(f,'m_t'))});break;}
   }
   if(!out) return;
   Store.saveEntry(out); closeSheet(); toast((st.entry?'Updated ':'Logged ')+describe(out).t.toLowerCase());
@@ -852,6 +906,7 @@ document.addEventListener('click',ev=>{
   if(d.close!==undefined){closeSheet();return}
   if(d.tab){tab=d.tab;document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.toggle('on',b===t));renderView();window.scrollTo(0,0);return}
   if(d.add){openSheet(d.add);return}
+  if(d.ms){openSheet('milestone',null,{msKey:d.ms});return}
   if(d.tryFood){openSheet('feed',null,{sub:'solids',pre:[d.tryFood]});return}
   if(d.logSolids!==undefined){openSheet('feed',null,{sub:'solids'});return}
   if(d.addFood!==undefined){const inp=$('#sheetForm [name=s_other]');const n=inp.value.trim();if(!n) return;
