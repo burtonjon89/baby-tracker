@@ -52,6 +52,7 @@ header{display:flex;align-items:center;gap:12px;padding:6px 2px 12px}
 .card h3{margin:0 0 10px;font-size:15px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
 .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:12px}
 .tile{position:relative;text-align:left;border:0;background:var(--card);box-shadow:var(--shadow);border-radius:18px;padding:12px 12px 12px 12px;cursor:pointer;display:flex;gap:10px;align-items:flex-start;min-height:76px;overflow:hidden}
+.grid .tile:last-child:nth-child(odd){grid-column:1/-1}
 .tile::before{content:"";position:absolute;inset:0 auto 0 0;width:5px;background:var(--c)}
 .tile .ic{width:38px;height:38px;border-radius:12px;background:color-mix(in srgb,var(--c) 16%,transparent);display:grid;place-items:center;font-size:20px;flex:none}
 .tile .tn{font-weight:800;font-size:15.5px}
@@ -138,6 +139,27 @@ textarea{resize:vertical}
 #toast.show{opacity:1;transform:translateX(-50%)}
 [hidden]{display:none!important}
 .muted{color:var(--muted)}
+.foodpick{display:flex;flex-wrap:wrap;gap:6px}
+.foodpick label{cursor:pointer}
+.foodpick input{position:absolute;opacity:0;pointer-events:none}
+.foodpick span{display:inline-block;border:1.5px solid var(--line);background:var(--card);border-radius:999px;padding:7px 11px;font-weight:700;font-size:14px;white-space:nowrap}
+.foodpick input:checked + span{border-color:var(--c);background:color-mix(in srgb,var(--c) 16%,var(--card))}
+.foodpick span small{color:var(--muted);font-weight:700;margin-left:3px}
+.subhead{font-size:12.5px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:12px 0 6px}
+.addfood{display:flex;gap:6px;margin-top:8px}
+.addfood input{flex:1}
+.progress{height:10px;border-radius:99px;background:var(--soft);overflow:hidden;margin:8px 0 4px}
+.progress i{display:block;height:100%;background:linear-gradient(90deg,#fbbf24,#f59e0b);border-radius:99px}
+.food{display:flex;gap:10px;align-items:center;padding:9px 2px;border-bottom:1px solid var(--line)}
+.food:last-child{border-bottom:0}
+.food .fe{font-size:24px;width:34px;text-align:center;flex:none}
+.food .fn{flex:1;min-width:0;font-weight:800}
+.food .fn div{font-size:12.5px;color:var(--muted);font-weight:600}
+.food .fr{font-size:20px}
+.ideas{display:flex;flex-wrap:wrap;gap:6px}
+.ideas button{border:1.5px dashed var(--line);background:var(--card);border-radius:999px;padding:7px 11px;font-weight:700;font-size:14px;cursor:pointer}
+.tag{display:inline-block;font-size:11px;font-weight:800;color:#b45309;background:#fef3c7;border-radius:6px;padding:1px 6px;margin-left:4px;vertical-align:1px}
+@media (prefers-color-scheme: dark){.tag{background:#3a3018;color:#f3d27a}}
 #login{position:fixed;inset:0;z-index:40;background:var(--bg);display:none;overflow-y:auto}
 #login.show{display:block}
 #login .box{max-width:400px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 48px) 22px 40px;text-align:center}
@@ -164,8 +186,9 @@ textarea{resize:vertical}
 <nav class="tabs"><div class="in">
   <button data-tab="today" class="on"><span class="e">🏠</span>Today</button>
   <button data-tab="history"><span class="e">📋</span>History</button>
+  <button data-tab="foods"><span class="e">🥣</span>Foods</button>
   <button data-tab="charts"><span class="e">📊</span>Charts</button>
-  <button data-tab="growth"><span class="e">📏</span>Growth</button>
+  <button data-tab="milestones"><span class="e">🌟</span>Milestones</button>
 </div></nav>
 <div id="sheetWrap"><div class="backdrop" data-close></div><div class="sheet" id="sheet"></div></div>
 <div id="toast"></div>
@@ -189,18 +212,66 @@ const CATS = {
   feed:{label:'Feeding',icon:'🍼',color:'#f59e0b'},
   diaper:{label:'Nappy',icon:'🧷',color:'#14b8a6'},
   sleep:{label:'Sleep',icon:'🌙',color:'#6366f1'},
-  pump:{label:'Pumping',icon:'🥛',color:'#ec4899'},
+  pump:{label:'Pumping',icon:'🥛',color:'#ec4899',hidden:true},  // hidden: no longer used, kept so old entries still show
   health:{label:'Health',icon:'💊',color:'#ef4444'},
-  activity:{label:'Activities',icon:'🛁',color:'#22c55e'},
+  activity:{label:'Activities',icon:'🛁',color:'#22c55e',hidden:true},  // hidden: not needed, kept so old entries still show
   growth:{label:'Growth',icon:'📏',color:'#8b5cf6'},
   milestone:{label:'Milestones',icon:'⭐',color:'#eab308'},
 };
 const DIAPER = {wet:'💧 Wet',dirty:'💩 Dirty',mixed:'💧💩 Mixed',dry:'Dry'};
-const POO_COL = {yellow:'Yellow',green:'Green',brown:'Brown',black:'Black',red:'Red',white:'Pale'};
+const POO_COL = {yellow:'🟡 Yellow',green:'🟢 Green',brown:'🟤 Brown',black:'⚫ Black',red:'🔴 Red',white:'⚪ Pale'};
+const MILK = {breast:'🤱 Breast milk',formula:'🍼 Formula'};
+const TEXTURE = {puree:'🥄 Purée',mash:'🥔 Mashed',lumpy:'🧩 Lumpy',finger:'✋ Finger food'};
+// Starter foods, roughly in the order they're often offered. allergen: a common allergen.
+const FOODS = [
+  ['Pumpkin','🎃'],['Sweet potato','🍠'],['Carrot','🥕'],['Avocado','🥑'],['Banana','🍌'],['Apple','🍎'],['Pear','🍐'],
+  ['Baby rice cereal','🍚'],['Porridge','🥣'],['Potato','🥔'],['Peas','🫛'],['Broccoli','🥦'],['Zucchini','🥒'],['Cauliflower','🥬'],
+  ['Peach','🍑'],['Mango','🥭'],['Blueberries','🫐'],['Strawberries','🍓','allergen'],['Melon','🍈'],['Kiwi','🥝'],
+  ['Egg','🥚','allergen'],['Peanut butter','🥜','allergen'],['Yoghurt','🥛','allergen'],['Cheese','🧀','allergen'],
+  ['Toast fingers','🍞','allergen'],['Pasta','🍝','allergen'],['Fish','🐟','allergen'],['Prawns','🦐','allergen'],['Sesame (tahini)','🫘','allergen'],
+  ['Chicken','🍗'],['Beef','🥩'],['Lamb','🍖'],['Lentils','🫘'],['Spinach','🥬'],['Corn','🌽'],['Tomato','🍅'],['Capsicum','🫑'],
+  ['Mushroom','🍄'],['Beetroot','🟣'],['Tofu','⬜','allergen'],['Coconut','🥥'],['Orange','🍊'],['Grapes (quartered)','🍇'],['Watermelon','🍉'],
+];
+const FOOD_INFO = Object.fromEntries(FOODS.map(([n,e,a])=>[n.toLowerCase(),{name:n,emoji:e,allergen:!!a}]));
+const foodEmoji = n => (FOOD_INFO[String(n).toLowerCase()]||{}).emoji || '🍽️';
+const isAllergen = n => !!(FOOD_INFO[String(n).toLowerCase()]||{}).allergen;
+const entryFoods = e => Array.isArray(e.foods)&&e.foods.length ? e.foods : (e.food?String(e.food).split(/\s*[,+]\s*/).filter(Boolean):[]);
 const REACT = {liked:'😋 Liked',neutral:'😐 OK',disliked:'😖 Disliked',allergy:'⚠️ Reaction'};
 const HEALTH = {medicine:'💊 Medicine',temp:'🌡️ Temp',vaccine:'💉 Vaccine',symptom:'🤒 Symptom'};
 const ACTS = {bath:'🛁 Bath',tummy:'🤸 Tummy time',outdoor:'🌳 Outdoors',play:'🧸 Play',story:'📖 Story',other:'✨ Other'};
-const MILESTONES = ['First smile','Laughed','Held head up','Rolled over','Sat up','First tooth','Crawled','First word','Pulled to stand','First steps','Slept through the night','First solid food'];
+// Typical age windows in months (wide on purpose: every baby goes at their own pace).
+const MS_GROUPS = [['0–3 months','👶'],['4–6 months','🧸'],['6–9 months','🐛'],['9–12 months','👋'],['12–18 months','👣'],['18–24 months','🏃']];
+const MS_LIST = [
+  {g:0,k:'smile',t:'First smile',e:'😊',a:[1.5,3],al:[]},
+  {g:0,k:'eyes',t:'Follows things with eyes',e:'👀',a:[1,3],al:[]},
+  {g:0,k:'coo',t:'Coos and gurgles',e:'🗣️',a:[1.5,4],al:[]},
+  {g:0,k:'head',t:'Holds head up',e:'💪',a:[2,4],al:['held head up']},
+  {g:1,k:'laugh',t:'First laugh',e:'😂',a:[3,5],al:['laughed']},
+  {g:1,k:'reach',t:'Reaches for toys',e:'🧸',a:[3,6],al:[]},
+  {g:1,k:'roll',t:'Rolls over',e:'🔄',a:[4,7],al:['rolled over']},
+  {g:1,k:'sitsup',t:'Sits with support',e:'🪑',a:[4,6],al:[]},
+  {g:1,k:'solid',t:'First solid food',e:'🥄',a:[4,7],al:[]},
+  {g:2,k:'sit',t:'Sits on his own',e:'🧘',a:[6,9],al:['sat up']},
+  {g:2,k:'babble',t:'Babbles (ba-ba, da-da)',e:'💬',a:[6,9],al:[]},
+  {g:2,k:'tooth',t:'First tooth',e:'🦷',a:[4,12],al:[]},
+  {g:2,k:'crawl',t:'Crawls',e:'🐛',a:[6,10],al:['crawled']},
+  {g:3,k:'pull',t:'Pulls to stand',e:'🧗',a:[8,11],al:['pulled to stand']},
+  {g:3,k:'pincer',t:'Picks up with finger and thumb',e:'🤏',a:[8,11],al:[]},
+  {g:3,k:'wave',t:'Waves bye-bye',e:'👋',a:[8,12],al:[]},
+  {g:3,k:'clap',t:'Claps',e:'👏',a:[8,12],al:[]},
+  {g:3,k:'cruise',t:'Cruises along furniture',e:'🛋️',a:[9,13],al:[]},
+  {g:3,k:'word',t:'First word',e:'🗨️',a:[10,14],al:[]},
+  {g:4,k:'stand',t:'Stands on his own',e:'🧍',a:[10,14],al:[]},
+  {g:4,k:'steps',t:'First steps',e:'👣',a:[9,15],al:[]},
+  {g:4,k:'point',t:'Points at things',e:'👉',a:[11,15],al:[]},
+  {g:4,k:'walk',t:'Walks on his own',e:'🚶',a:[12,17],al:[]},
+  {g:4,k:'cup',t:'Drinks from a cup',e:'🥤',a:[12,18],al:[]},
+  {g:5,k:'run',t:'Runs',e:'🏃',a:[15,24],al:[]},
+  {g:5,k:'kick',t:'Kicks a ball',e:'⚽',a:[18,24],al:[]},
+  {g:5,k:'phrase',t:'Two-word phrases',e:'💭',a:[18,26],al:[]},
+];
+const MILESTONES = MS_LIST.map(m=>m.t).concat(['Slept through the night','First haircut','First holiday']);
+function msFor(e){ const t=String(e.title||'').toLowerCase(); return MS_LIST.find(m=>m.k===e.key||m.t.toLowerCase()===t||m.al.includes(t)); }
 
 /* ---------- state ---------- */
 let entries = [];
@@ -342,8 +413,8 @@ function describe(e){
   switch(e.type){
     case 'feed':
       if(e.sub==='nursing'){const tot=(e.left||0)+(e.right||0);return {t:'Breastfeed', d:`${fmtDur(tot)} · L ${fmtDur(e.left)} · R ${fmtDur(e.right)}${e.lastSide?' · ended '+e.lastSide:''}`}}
-      if(e.sub==='bottle') return {t:'Bottle · '+(e.milk==='formula'?'Formula':'Breast milk'), d:e.amount!=null?U.vol(e.amount):''};
-      return {t:'Solids'+(e.food?' · '+e.food:''), d:[e.grams?e.grams+' g':'', e.reaction?REACT[e.reaction]:''].filter(Boolean).join(' · ')};
+      if(e.sub==='bottle') return {t:'Bottle · '+(e.milk==='formula'?'Formula':'Breast milk'), d:e.amount!=null?'🍼 '+U.vol(e.amount):''};
+      {const fs=entryFoods(e);return {t:'Solids'+(fs.length?' · '+fs.map(n=>foodEmoji(n)+' '+n).join(', '):''), d:[e.texture?TEXTURE[e.texture]:'', e.grams?e.grams+' g':'', e.reaction?REACT[e.reaction]:''].filter(Boolean).join(' · ')};}
     case 'diaper': return {t:'Nappy · '+(DIAPER[e.kind]||''), d:[e.color?POO_COL[e.color]:'', e.rash?'Rash':''].filter(Boolean).join(' · ')};
     case 'sleep': return {t:'Sleep', d:`${fmtDur(e.end-e.t)} · ${fmtTime(e.t)} – ${fmtTime(e.end)}`};
     case 'pump': {const tot=(e.left||0)+(e.right||0);return {t:'Pumping · '+U.vol(tot), d:[`L ${U.vol(e.left||0)} · R ${U.vol(e.right||0)}`, e.dur?fmtDur(e.dur):''].filter(Boolean).join(' · ')}}
@@ -431,11 +502,12 @@ function renderView(){
   if(tab==='today') v.innerHTML=viewToday();
   else if(tab==='history') v.innerHTML=viewHistory();
   else if(tab==='charts') v.innerHTML=viewCharts();
-  else v.innerHTML=viewGrowth();
+  else if(tab==='foods') v.innerHTML=viewFoods();
+  else v.innerHTML=viewMilestones();
   updateTicks();
 }
 function tileSub(type){
-  if(type==='feed'){const l=lastOf('feed');if(!l) return 'No feeds yet';const ns=nextSide();return `<b>${ago(l.t)}</b><br>${esc(describe(l).t.replace('Bottle · ','').replace('Breastfeed','Breast'))}${ns?` · next ${ns}`:''}`}
+  if(type==='feed'){const l=lastOf('feed');if(!l) return 'No feeds yet';const ns=nextSide();const fs=l.sub==='solids'?entryFoods(l):[];const what=l.sub==='solids'?(fs.length?`${foodEmoji(fs[0])} ${fs[0]}${fs.length>1?' +'+(fs.length-1):''}`:'🥣 Solids'):describe(l).t.replace('Bottle · ','').replace('Breastfeed','Breast');return `<b>${ago(l.t)}</b><br>${esc(what)}${ns?` · next ${ns}`:''}`}
   if(type==='sleep'){if(timers.sleep) return `<b>Asleep</b> <span data-tick="sleep"></span>`;const l=lastOf('sleep');return l?`Awake <b>${fmtDur(Date.now()-l.end)}</b><br>last nap ${fmtDur(l.end-l.t)}`:'No sleep logged'}
   if(type==='diaper'){const l=lastOf('diaper');return l?`<b>${ago(l.t)}</b><br>${esc(DIAPER[l.kind]||'')}`:'No nappies yet'}
   if(type==='pump'){if(timers.pump) return `<b>Pumping</b> <span data-tick="pump"></span>`;const l=lastOf('pump');return l?`<b>${ago(l.t)}</b><br>${U.vol((l.left||0)+(l.right||0))}`:'No sessions yet'}
@@ -445,21 +517,21 @@ function tileSub(type){
   if(type==='milestone'){const l=lastOf('milestone');return l?`<b>${esc(l.title)}</b><br>${fmtDate(l.t)}`:'Firsts to remember'}
 }
 function viewToday(){
-  const tiles=Object.entries(CATS).map(([k,c])=>`<button class="tile" data-add="${k}" style="--c:${c.color}"><span class="ic">${c.icon}</span><span><div class="tn">${c.label}</div><div class="tsub">${tileSub(k)}</div></span></button>`).join('');
-  const s=daySummary(startOfDay(Date.now()));
+  const tiles=Object.entries(CATS).filter(([k,c])=>!c.hidden).map(([k,c])=>`<button class="tile" data-add="${k}" style="--c:${c.color}"><span class="ic">${c.icon}</span><span><div class="tn">${c.label}</div><div class="tsub">${tileSub(k)}</div></span></button>`).join('');
+  const s=daySummary(startOfDay(Date.now())), lastFeed=lastOf('feed');
   const feedD=[s.nurseMs?fmtDur(s.nurseMs)+' nursing':'', s.bottles?U.vol(s.bottleMl)+' bottle':'', s.solids?s.solids+' solids':''].filter(Boolean).join(' · ')||'—';
-  const sum=`<div class="card"><h3>Today so far</h3><div class="sum">
+  const sum=`<div class="card"><h3>📅 Today so far</h3><div class="sum">
     <div class="stat" style="--c:${CATS.feed.color}"><div class="sl">🍼 Feeds</div><div class="sv">${s.feeds}</div><div class="sd">${feedD}</div></div>
     <div class="stat" style="--c:${CATS.sleep.color}"><div class="sl">🌙 Sleep</div><div class="sv">${fmtDur(s.sleepMs)}</div><div class="sd">${s.naps} ${s.naps===1?'sleep':'sleeps'}</div></div>
     <div class="stat" style="--c:${CATS.diaper.color}"><div class="sl">🧷 Nappies</div><div class="sv">${s.diapers}</div><div class="sd">${s.wet} wet · ${s.dirty} dirty</div></div>
-    <div class="stat" style="--c:${CATS.pump.color}"><div class="sl">🥛 Pumped</div><div class="sv">${U.vol(s.pumpMl)}</div><div class="sd">&nbsp;</div></div>
+    <div class="stat" style="--c:${CATS.feed.color}"><div class="sl">⏱️ Last feed</div><div class="sv">${lastFeed?ago(lastFeed.t).replace(' ago',''):'—'}</div><div class="sd">${lastFeed?'at '+fmtTime(lastFeed.t):'&nbsp;'}</div></div>
   </div></div>`;
   const recent=entries.slice(0,6);
-  const rec=`<div class="card"><h3>Recent</h3>${recent.length?`<div class="list">${recent.map(e=>itemHTML(e, startOfDay(e.t)!==startOfDay(Date.now()))).join('')}</div>`:`<div class="empty">Nothing logged yet. Tap a tile above to add the first entry.</div>`}</div>`;
+  const rec=`<div class="card"><h3>🕒 Recent</h3>${recent.length?`<div class="list">${recent.map(e=>itemHTML(e, startOfDay(e.t)!==startOfDay(Date.now()))).join('')}</div>`:`<div class="empty">👶 Nothing logged yet. Tap a tile above to add the first entry.</div>`}</div>`;
   return `<div class="grid">${tiles}</div>${sum}${rec}`;
 }
 function viewHistory(){
-  const chips=[['all','All'],...Object.entries(CATS).map(([k,c])=>[k,c.icon+' '+c.label])].map(([k,l])=>`<button class="chip ${histFilter===k?'on':''}" data-filter="${k}">${l}</button>`).join('');
+  const chips=[['all','All'],...Object.entries(CATS).filter(([k,c])=>!c.hidden).map(([k,c])=>[k,c.icon+' '+c.label])].map(([k,l])=>`<button class="chip ${histFilter===k?'on':''}" data-filter="${k}">${l}</button>`).join('');
   const list=entries.filter(e=>histFilter==='all'||e.type===histFilter);
   if(!list.length) return `<div class="chips">${chips}</div><div class="card"><div class="empty">No entries yet.</div></div>`;
   const groups=new Map();
@@ -487,7 +559,8 @@ function barChart(title, days, series, fmt, avgFmt){
   return `<div class="chart"><div class="cap"><b>${title}</b><span>avg ${(avgFmt||fmt)(avg)}/day</span></div><svg viewBox="0 0 ${W} ${H}">${grid}${bars}${labels}</svg>${legend}</div>`;
 }
 function niceMax(m){const p=Math.pow(10,Math.floor(Math.log10(m)));const f=m/p;return (f<=1?1:f<=2?2:f<=5?5:10)*p}
-function viewCharts(){
+function viewCharts(){ return viewChartsOnly()+growthCharts(); }
+function viewChartsOnly(){
   const t0=startOfDay(Date.now()); const days=[];for(let i=chartRange-1;i>=0;i--) days.push(addDays(t0,-i));
   const S=days.map(daySummary);
   const seg=`<div class="seg" style="--c:var(--ink);margin-bottom:12px">${[7,14,30].map(n=>`<label><input type="radio" name="range" value="${n}" ${chartRange===n?'checked':''}><span>${n} days</span></label>`).join('')}</div>`;
@@ -497,8 +570,7 @@ function viewCharts(){
   `<div class="card">${barChart('🍼 Bottle volume ('+U.volUnit()+')',days,[{color:'#f59e0b',values:S.map(s=>s.bottleMl)}],vol)}</div>`+
   `<div class="card">${barChart('🤱 Nursing time',days,[{color:'#fb923c',values:S.map(s=>s.nurseMs)}],mins)}</div>`+
   `<div class="card">${barChart('🌙 Sleep (hours)',days,[{color:'#6366f1',values:S.map(s=>s.sleepMs)}],(v,ax)=>ax?Math.round(v/3600000):hrs(v))}</div>`+
-  `<div class="card">${barChart('🧷 Nappies',days,[{name:'Wet',color:'#14b8a6',values:S.map(s=>s.diapers-s.dirty)},{name:'Dirty',color:'#a16207',values:S.map(s=>s.dirty)}],cnt)}</div>`+
-  `<div class="card">${barChart('🥛 Pumped ('+U.volUnit()+')',days,[{color:'#ec4899',values:S.map(s=>s.pumpMl)}],vol)}</div>`;
+  `<div class="card">${barChart('🧷 Nappies',days,[{name:'Wet',color:'#14b8a6',values:S.map(s=>s.diapers-s.dirty)},{name:'Dirty',color:'#a16207',values:S.map(s=>s.dirty)}],cnt)}</div>`;
 }
 function lineChart(title, pts, fmt, color){
   if(pts.length===0) return `<div class="chart"><div class="cap"><b>${title}</b></div><div class="empty">No measurements yet</div></div>`;
@@ -513,18 +585,73 @@ function lineChart(title, pts, fmt, color){
   const last=pts[pts.length-1];
   return `<div class="chart"><div class="cap"><b>${title}</b><span>latest ${fmt(last.v,true)}</span></div><svg viewBox="0 0 ${W} ${H}">${grid}<path d="${path}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round"/>${pts.map(p=>`<circle cx="${X(p.t)}" cy="${Y(p.v)}" r="3.5" fill="${color}"><title>${dl(p.t)}: ${fmt(p.v,true)}</title></circle>`).join('')}<text x="${L}" y="${H-5}" font-size="10" fill="currentColor" opacity=".55">${dl(x0)}</text><text x="${W-R}" y="${H-5}" text-anchor="end" font-size="10" fill="currentColor" opacity=".55">${dl(x1)}</text></svg></div>`;
 }
-function viewGrowth(){
+function growthCharts(){
   const g=entries.filter(e=>e.type==='growth').slice().sort((a,b)=>a.t-b.t);
   const w=g.filter(e=>e.weight!=null).map(e=>({t:e.t,v:+U.wOut(e.weight)}));
   const l=g.filter(e=>e.length!=null).map(e=>({t:e.t,v:+U.lOut(e.length)}));
   const h=g.filter(e=>e.head!=null).map(e=>({t:e.t,v:+U.lOut(e.head)}));
   const f=(u,dp)=>(v,full)=>(+v).toFixed(full?dp:1)+(full?' '+u:'');
-  const ms=entries.filter(e=>e.type==='milestone');
-  return `<button class="btn primary" style="--c:${CATS.growth.color};width:100%;padding:14px;margin-bottom:12px" data-add="growth">+ Add measurement</button>`+
+  return `<h3 style="margin:18px 4px 8px;font-size:15px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.06em">📏 Growth</h3><button class="btn primary" style="--c:${CATS.growth.color};width:100%;padding:14px;margin-bottom:12px" data-add="growth">+ Add measurement</button>`+
   `<div class="card">${lineChart('⚖️ Weight',w,f(U.wUnit(),2),'#8b5cf6')}</div>`+
   `<div class="card">${lineChart('📏 Length',l,f(U.lUnit(),1),'#a78bfa')}</div>`+
-  `<div class="card">${lineChart('🧠 Head circumference',h,f(U.lUnit(),1),'#c4b5fd')}</div>`+
-  `<div class="card"><h3>⭐ Milestones</h3>${ms.length?`<div class="list">${ms.map(e=>itemHTML(e,true)).join('')}</div>`:'<div class="empty">No milestones yet</div>'}<button class="btn ghost" style="width:100%;margin-top:8px" data-add="milestone">+ Add milestone</button></div>`;
+  `<div class="card">${lineChart('🧠 Head circumference',h,f(U.lUnit(),1),'#c4b5fd')}</div>`;
+}
+
+/* ---------- milestones ---------- */
+function ageMonths(t){ if(!profile.birth) return null; const b=new Date(profile.birth+'T00:00'); if(isNaN(b)) return null; return (t-b.getTime())/(30.44*86400000); }
+function ageLabel(mo){ if(mo==null||mo<0) return ''; if(mo<3) return Math.max(0,Math.round(mo*4.35))+' wk'; if(mo<24) return Math.floor(mo)+' mo'; const y=Math.floor(mo/12),m=Math.floor(mo%12); return y+' yr'+(m?' '+m+' mo':''); }
+const rangeLabel = a => `usually ${a[0]}–${a[1]} months`;
+function viewMilestones(){
+  const done=new Map(), own=[];
+  for(const e of entries){ if(e.type!=='milestone') continue; const m=msFor(e); if(m){ const d=done.get(m.k); if(!d||e.t<d.t) done.set(m.k,e); } else own.push(e); }
+  const nowMo=ageMonths(Date.now());
+  const next=nowMo==null?[]:MS_LIST.filter(m=>!done.has(m.k)&&m.a[0]<=nowMo+1.5&&m.a[1]>=nowMo).sort((a,b)=>a.a[0]-b.a[0]).slice(0,3);
+  const row=m=>{ const e=done.get(m.k);
+    return e?`<button class="item" data-edit="${esc(e.id)}" style="--c:${CATS.milestone.color}"><span class="ic">${m.e}</span><span class="it"><div class="t1">${esc(m.t)}</div><div class="t2">✅ ${fmtDate(e.t)}${ageMonths(e.t)!=null?' · at '+ageLabel(ageMonths(e.t)):''}${e.notes?' · “'+esc(e.notes)+'”':''}</div></span></button>`
+            :`<div class="item" style="--c:${CATS.milestone.color};cursor:default"><span class="ic" style="filter:grayscale(.7);opacity:.6">${m.e}</span><span class="it"><div class="t1" style="color:var(--muted)">${esc(m.t)}</div><div class="t2">${rangeLabel(m.a)}</div></span><button class="btn sm ghost" data-ms="${m.k}">Tick ✓</button></div>`; };
+  const top=`<div class="card"><h3>🌟 Milestones</h3><div style="display:flex;align-items:baseline;gap:8px"><b style="font-size:34px;font-weight:900;color:${CATS.milestone.color}">${done.size}</b><span class="muted" style="font-weight:700">of ${MS_LIST.length} reached</span></div>
+    <div class="progress"><i style="width:${done.size/MS_LIST.length*100}%;background:linear-gradient(90deg,#fde047,#eab308)"></i></div>
+    ${nowMo==null?'<p class="hint" style="text-align:left">Add his birth date in ⚙️ to see what’s coming up and how old he was for each one.</p>':next.length?`<div class="subhead">🔜 Coming up around now</div><div class="ideas">${next.map(m=>`<button data-ms="${m.k}">${m.e} ${esc(m.t)}</button>`).join('')}</div>`:''}
+    <p class="hint" style="text-align:left;margin-top:10px">Ages are rough guides only: every baby goes at their own pace 💛</p></div>`;
+  const groups=MS_GROUPS.map(([g,ic],i)=>`<div class="card" style="padding:12px 12px 4px"><h3>${ic} ${g}</h3><div class="list">${MS_LIST.filter(m=>m.g===i).map(row).join('')}</div></div>`).join('');
+  const mine=`<div class="card"><h3>✨ Your own moments</h3>${own.length?`<div class="list">${own.sort((a,b)=>b.t-a.t).map(e=>itemHTML(e,true)).join('')}</div>`:'<div class="empty">First haircut, first beach trip… add anything you want to remember.</div>'}<button class="btn ghost" style="width:100%;margin-top:8px" data-add="milestone">+ Add a moment</button></div>`;
+  return top+groups+mine;
+}
+
+/* ---------- foods ---------- */
+function foodStats(){
+  const m=new Map();
+  for(const e of entries){ if(e.type!=='feed'||e.sub!=='solids') continue;
+    for(const n of entryFoods(e)){ const k=n.toLowerCase(); let s=m.get(k);
+      if(!s){s={name:(FOOD_INFO[k]||{}).name||n,count:0,first:e.t,last:e.t,reaction:null};m.set(k,s)}
+      s.count++; if(e.t<s.first) s.first=e.t; if(e.t>=s.last){s.last=e.t; if(e.reaction) s.reaction=e.reaction} else if(!s.reaction&&e.reaction) s.reaction=e.reaction; } }
+  return [...m.values()].sort((a,b)=>b.last-a.last);
+}
+function foodIdeas(n){ const tried=new Set(foodStats().map(s=>s.name.toLowerCase())); return FOODS.filter(([f])=>!tried.has(f.toLowerCase())).slice(0,n).map(([f])=>f); }
+function foodChip(n,checked){ return `<label><input type="checkbox" name="s_foods" value="${esc(n)}" ${checked?'checked':''}><span>${foodEmoji(n)} ${esc(n)}${isAllergen(n)?'<small>⚠️</small>':''}</span></label>`; }
+function foodPicker(selected, extra){
+  const sel=new Set(selected.map(x=>x.toLowerCase()));
+  const tried=foodStats().map(s=>s.name), triedSet=new Set(tried.map(x=>x.toLowerCase()));
+  const ideas=foodIdeas(8);
+  const rest=FOODS.map(([f])=>f).filter(f=>!triedSet.has(f.toLowerCase())&&!ideas.includes(f));
+  const custom=selected.filter(x=>!triedSet.has(x.toLowerCase())&&!FOOD_INFO[x.toLowerCase()]);
+  const restSel=rest.some(f=>sel.has(f.toLowerCase()));
+  return `${tried.length||custom.length?`<div class="subhead">⭐ Had before</div><div class="foodpick mine">${[...custom,...tried].map(n=>foodChip(n,sel.has(n.toLowerCase()))).join('')}</div>`:''}
+    <div class="subhead">✨ Ideas to try next</div><div class="foodpick ${tried.length||custom.length?'':'mine'}">${ideas.map(n=>foodChip(n,sel.has(n.toLowerCase()))).join('')}</div>
+    ${rest.length?`${restSel?'':'<button type="button" class="btn link" data-more-foods>Show all foods</button>'}<div class="foodpick rest" ${restSel?'':'hidden'} style="margin-top:6px">${rest.map(n=>foodChip(n,sel.has(n.toLowerCase()))).join('')}</div>`:''}
+    <div class="addfood"><input type="text" name="s_other" placeholder="➕ Another food…" autocomplete="off"><button type="button" class="btn sm" data-add-food>Add</button></div>
+    <p class="hint" style="text-align:left;font-weight:600">⚠️ marks common allergens: offer one new one at a time.</p>`;
+}
+function viewFoods(){
+  const st=foodStats(), n=st.length, goal=100;
+  const ideas=foodIdeas(12);
+  const react=r=>r==='liked'?'😋':r==='disliked'?'😖':r==='allergy'?'⚠️':r==='neutral'?'😐':'';
+  const top=`<div class="card"><h3>🥣 Foods tried</h3><div style="display:flex;align-items:baseline;gap:8px"><b style="font-size:34px;font-weight:900;color:${CATS.feed.color}">${n}</b><span class="muted" style="font-weight:700">of ${goal} foods before 1 🎂</span></div>
+    <div class="progress"><i style="width:${Math.min(100,n/goal*100)}%"></i></div>
+    <button class="btn primary" style="--c:${CATS.feed.color};width:100%;padding:13px;margin-top:8px" data-log-solids>+ Log a meal</button></div>`;
+  const next=`<div class="card"><h3>✨ Try next</h3>${ideas.length?`<div class="ideas">${ideas.map(f=>`<button data-try-food="${esc(f)}">${foodEmoji(f)} ${esc(f)}${isAllergen(f)?' ⚠️':''}</button>`).join('')}</div><p class="hint" style="text-align:left;margin-top:10px">Tap one to log it. ⚠️ = common allergen: offer one new one at a time, earlier in the day.</p>`:'<div class="empty">🎉 He’s tried every food on the list!</div>'}</div>`;
+  const list=`<div class="card"><h3>⭐ What he’s had</h3>${n?st.map(s=>`<div class="food"><span class="fe">${foodEmoji(s.name)}</span><div class="fn">${esc(s.name)}${isAllergen(s.name)?'<span class="tag">allergen</span>':''}<div>${s.count}× · last ${ago(s.last)} · first ${fmtDate(s.first)}</div></div><span class="fr">${react(s.reaction)}</span></div>`).join(''):'<div class="empty">No solids logged yet. Tap a food above to start 🥄</div>'}</div>`;
+  return top+next+list;
 }
 
 /* ---------- sheet form builders ---------- */
@@ -549,10 +676,12 @@ const BUILD = {
         ${field('Finished on',seg('n_last',{L:'Left',R:'Right'},e.lastSide||''))}
         ${isNew?`<button type="button" class="btn link" data-manual>Use timer instead</button>`:''}</div>`;
     const lastBottle=lastOf('feed',x=>x.sub==='bottle');
-    const bottle=`${field('Type',seg('b_milk',{breast:'Breast milk',formula:'Formula'},e.milk||lastBottle?.milk||'breast'))}
+    const bottle=`${field('Type',seg('b_milk',MILK,e.milk||lastBottle?.milk||'breast'))}
         ${field('Amount',num('b_amount',e.amount!=null?U.volOut(e.amount):(lastBottle?U.volOut(lastBottle.amount):''),U.volStep(),U.volUnit()))}
         ${timeField('b_t',e.t||Date.now())}`;
-    const solids=`${field('Food',`<input type="text" name="s_food" list="foods" placeholder="e.g. Pumpkin" value="${esc(e.food||'')}">`)}${datalist('foods',entries.filter(x=>x.sub==='solids').map(x=>x.food))}
+    const lastSolid=lastOf('feed',x=>x.sub==='solids');
+    const solids=`${field('Foods <span class="muted">(tap all he had)</span>',foodPicker(e.id?entryFoods(e):(st.pre||[]), st.extra||[]))}
+        ${field('Texture',seg('s_texture',TEXTURE,e.texture||lastSolid?.texture||'puree'))}
         ${field('Amount (optional)',num('s_grams',e.grams??'',5,'g'))}
         ${field('Reaction',seg('s_reaction',REACT,e.reaction||''))}
         ${timeField('s_t',e.t||Date.now())}`;
@@ -604,8 +733,9 @@ const BUILD = {
       ${last.weight!=null&&!e.id?`<p class="hint">Last: ${describe(last).d} (${fmtDate(last.t)})</p>`:''}
       ${timeField('g_t',e.t||Date.now(),'Date')}`;
   },
-  milestone(e){
-    return `${field('Milestone',`<input type="text" name="m_title" list="ms" placeholder="e.g. First smile" value="${esc(e.title||'')}">`)}${datalist('ms',MILESTONES)}
+  milestone(e,st){
+    const preset=st.msKey?MS_LIST.find(m=>m.k===st.msKey):null;
+    return `${preset?`<p class="hint" style="font-size:16px;margin:10px 0">${preset.e} ${esc(preset.t)}</p>`:''}${field('Milestone',`<input type="text" name="m_title" list="ms" placeholder="e.g. First smile" value="${esc(e.title||(preset?preset.t:''))}">`,preset?'hidden':'')}${datalist('ms',MILESTONES)}
       ${timeField('m_t',e.t||Date.now(),'Date')}`;
   },
 };
@@ -615,7 +745,7 @@ function openSheet(type, entry=null, opts={}){
   if(type!=='settings' && !entry && !Store.ready()) return;
   let sub=entry?.sub||opts.sub||DEFAULT_SUB[type];
   if(type==='feed'&&!entry&&!opts.sub){ const l=lastOf('feed'); sub=timers.nursing?'nursing':(l?.sub||'nursing'); }
-  sheetState={type, entry, sub, manual:false, pending:opts.pending||null, delArmed:false};
+  sheetState={type, entry, sub, manual:false, pending:opts.pending||null, delArmed:false, pre:opts.pre||null, extra:[], msKey:opts.msKey||null};
   renderSheet();
   $('#sheetWrap').classList.add('open');
 }
@@ -669,8 +799,10 @@ function onSubmit(f){
         const a=U.volIn(val(f,'b_amount')); if(a==null||a<=0){toast('Enter an amount');return}
         out=base(st,f,{sub:'bottle',milk:val(f,'b_milk')||'breast',amount:a,t:fromLocalInput(val(f,'b_t'))});
       } else {
-        out=base(st,f,{sub:'solids',food:val(f,'s_food').trim(),grams:numOrNull(val(f,'s_grams')),reaction:val(f,'s_reaction')||null,t:fromLocalInput(val(f,'s_t'))});
-        if(!out.food&&!out.grams){toast('Enter a food');return}
+        const foods=[...f.querySelectorAll('input[name=s_foods]:checked')].map(x=>x.value);
+        const typed=val(f,'s_other').trim(); if(typed&&!foods.some(x=>x.toLowerCase()===typed.toLowerCase())) foods.push(typed);
+        if(!foods.length){toast('🥣 Pick at least one food');return}
+        out=base(st,f,{sub:'solids',foods,food:foods.join(', '),texture:val(f,'s_texture')||null,grams:numOrNull(val(f,'s_grams')),reaction:val(f,'s_reaction')||null,t:fromLocalInput(val(f,'s_t'))});
       }
       break;
     case 'diaper':
@@ -700,7 +832,8 @@ function onSubmit(f){
       out=base(st,f,{weight:w,length:l,head:h,t:fromLocalInput(val(f,'g_t'))});break;}
     case 'milestone':{
       const title=val(f,'m_title').trim(); if(!title){toast('Name the milestone');return}
-      out=base(st,f,{title,t:fromLocalInput(val(f,'m_t'))});break;}
+      const known=msFor({title,key:st.msKey})||msFor({title});
+      out=base(st,f,{title,key:known?known.k:null,t:fromLocalInput(val(f,'m_t'))});break;}
   }
   if(!out) return;
   Store.saveEntry(out); closeSheet(); toast((st.entry?'Updated ':'Logged ')+describe(out).t.toLowerCase());
@@ -773,6 +906,13 @@ document.addEventListener('click',ev=>{
   if(d.close!==undefined){closeSheet();return}
   if(d.tab){tab=d.tab;document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.toggle('on',b===t));renderView();window.scrollTo(0,0);return}
   if(d.add){openSheet(d.add);return}
+  if(d.ms){openSheet('milestone',null,{msKey:d.ms});return}
+  if(d.tryFood){openSheet('feed',null,{sub:'solids',pre:[d.tryFood]});return}
+  if(d.logSolids!==undefined){openSheet('feed',null,{sub:'solids'});return}
+  if(d.addFood!==undefined){const inp=$('#sheetForm [name=s_other]');const n=inp.value.trim();if(!n) return;
+    const box=$('#sheetForm .foodpick.mine')||$('#sheetForm .foodpick');const ex=[...box.querySelectorAll('input')].find(x=>x.value.toLowerCase()===n.toLowerCase());
+    if(ex){ex.checked=true}else{box.insertAdjacentHTML('afterbegin',foodChip(n,true))} inp.value='';return}
+  if(d.moreFoods!==undefined){$('#sheetForm .foodpick.rest').hidden=false;t.remove();return}
   if(d.edit){const e=entries.find(x=>x.id===d.edit);if(e) openSheet(e.type,e);return}
   if(d.filter){histFilter=d.filter;renderView();return}
   if(d.side){tapSide(d.side);return}
