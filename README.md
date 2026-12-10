@@ -1,1 +1,40 @@
-# baby-tracker
+# Baby Tracker
+
+A phone app (PWA) for logging feeds, nappies, sleep, pumping, health, growth and milestones.
+Two people sign in and share one set of data through Supabase. It works offline and catches up when back online.
+
+Live at https://burtonjon89.github.io/baby-tracker/ (GitHub Pages from `main`). On a phone, open it and use
+**Share → Add to Home Screen** (iPhone, Safari) or **⋮ → Install app** (Android, Chrome).
+
+## Files
+- `index.html`: the whole app (screens, forms, charts).
+- `sync.js`: Supabase sign-in and sync, with an on-phone copy and an outbox for offline changes.
+- `config.js`: the Supabase project URL and publishable key. While it's `null`, data stays on each device.
+- `sw.js`, `manifest.webmanifest`, `icons/`: what makes it installable and work offline.
+- `vendor/supabase-2.120.0.js`: the Supabase JS client, bundled so the app needs no CDN.
+  Rebuild: `npm i @supabase/supabase-js@<ver> esbuild`, then
+  `echo "export { createClient } from '@supabase/supabase-js';" > e.js && npx esbuild e.js --bundle --format=esm --minify --outfile=supabase-<ver>.js`.
+  Update the file name in `sync.js` and `sw.js`, and bump `CACHE` in `sw.js` whenever app files change.
+
+## Supabase setup
+1. Create a project. Under Authentication → Sign In / Providers, turn off "Allow new users to sign up".
+2. Authentication → Users → Add user (tick Auto Confirm) for each person.
+3. Run in the SQL Editor:
+```sql
+create table public.tracker_docs (
+  path text primary key,          -- "entries/<id>", "meta/profile", "meta/timers"
+  data jsonb not null,
+  updated_at timestamptz not null default now()
+);
+alter table public.tracker_docs enable row level security;
+grant select, insert, update, delete on public.tracker_docs to authenticated;
+create policy "family read"   on public.tracker_docs for select to authenticated using (true);
+create policy "family add"    on public.tracker_docs for insert to authenticated with check (true);
+create policy "family change" on public.tracker_docs for update to authenticated using (true) with check (true);
+create policy "family delete" on public.tracker_docs for delete to authenticated using (true);
+alter publication supabase_realtime add table public.tracker_docs;
+```
+4. Put the project URL and publishable key in `config.js`.
+
+Free Supabase projects pause after about a week with no activity; restore from the dashboard if that happens.
+Settings → "Download backup (JSON)" saves everything; "Restore from backup" loads it back.
