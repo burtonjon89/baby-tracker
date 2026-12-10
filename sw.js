@@ -1,7 +1,7 @@
 // Offline support: keeps the app's own files on the phone.
 // Supabase traffic is left alone: sync.js keeps its own offline copy of the data.
-const CACHE = 'baby-tracker-v10';
-const SHELL = ['./', 'index.html', 'sync.js', 'config.js', 'vendor/supabase-2.120.0.js', 'manifest.webmanifest',
+const CACHE = 'baby-tracker-v13';
+const SHELL = ['./', 'index.html', 'serve.js', 'sync.js', 'config.js', 'vendor/supabase-2.120.0.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
