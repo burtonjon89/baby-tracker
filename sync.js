@@ -73,11 +73,13 @@ function start() {
         const path = p.eventType === 'DELETE' ? p.old && p.old.path : p.new && p.new.path;
         if (!path || outbox.some(o => o.path === path)) return;   // our own unsent change wins
         if (p.eventType === 'DELETE') delete cache[path]; else cache[path] = p.new.data;
-        save(LS_CACHE, cache); emit();
+        // A big import arrives as thousands of events: save and redraw once they settle.
+        clearTimeout(rtTimer); rtTimer = setTimeout(() => { save(LS_CACHE, cache); emit(); }, 250);
       })
       .subscribe(status => { if (status === 'SUBSCRIBED' && serverLoaded) pull(); });   // catch up after a reconnect
   }
 }
+let rtTimer = null;
 function stop() {
   if (channel) { sb.removeChannel(channel); channel = null; }
   serverLoaded = false;
@@ -165,6 +167,11 @@ function collApi(prefix, opts) {
 export const db = { doc: docApi, collection: p => collApi(p, {}) };
 
 export function importEntries(list) {
-  for (const e of list) write('entries/' + e.id, e, true);
+  // Bulk version of write(): save to the phone once, not once per entry (thousands of saves froze phones).
+  const paths = new Set();
+  for (const e of list) { const path = 'entries/' + e.id; cache[path] = e; paths.add(path); }
+  outbox = outbox.filter(o => !paths.has(o.path));
+  for (const path of paths) outbox.push({ path, data: cache[path] });
+  save(LS_CACHE, cache); save(LS_OUT, outbox);
   emit(); flush();
 }
