@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Baby Tracker</title>
+<meta name="theme-color" content="#fbf7f3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#17161c" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Baby Tracker">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#fbf7f3; --card:#ffffff; --ink:#2b2a33; --muted:#8a8794; --line:#eee8e2; --soft:#f4efe9;
+  --accent:#ff8a65; --shadow:0 1px 2px rgba(40,30,20,.05),0 4px 14px rgba(40,30,20,.06);
+}
+@media (prefers-color-scheme: dark){
+  :root{--bg:#17161c; --card:#22212a; --ink:#f1eff5; --muted:#9a97a6; --line:#2f2d38; --soft:#2a2833; --shadow:none}
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Nunito,system-ui,sans-serif;font-size:16px}
+button,input,select,textarea{font:inherit;color:inherit}
+#app{max-width:560px;margin:0 auto;min-height:100vh;padding:calc(env(safe-area-inset-top) + 8px) 14px calc(env(safe-area-inset-bottom) + 86px)}
+header{display:flex;align-items:center;gap:12px;padding:6px 2px 12px}
+.avatar{width:46px;height:46px;border-radius:50%;background:linear-gradient(135deg,#ffd1b8,#ffb199);display:grid;place-items:center;font-size:24px;flex:none}
+.hname{font-weight:900;font-size:21px;line-height:1.1}
+.hage{color:var(--muted);font-size:14px;font-weight:600}
+.iconbtn{margin-left:auto;border:0;background:var(--card);box-shadow:var(--shadow);width:40px;height:40px;border-radius:12px;font-size:18px;cursor:pointer}
+#notice{display:none;margin:0 0 10px;padding:9px 12px;border-radius:12px;background:#fff4d6;color:#7a5a00;font-size:13.5px;font-weight:600}
+@media (prefers-color-scheme: dark){#notice{background:#3a3018;color:#f3d27a}}
+#notice.show{display:block}
+.timerbar{display:flex;align-items:center;gap:10px;background:var(--card);box-shadow:var(--shadow);border-radius:16px;padding:10px 12px;margin-bottom:10px;border-left:5px solid var(--c)}
+.timerbar .ti{font-size:22px}
+.timerbar .tt{flex:1;min-width:0}
+.timerbar .tl{font-weight:800;font-size:15px}
+.timerbar .tv{font-variant-numeric:tabular-nums;font-weight:900;font-size:20px;color:var(--c)}
+.timerbar .ts{font-size:12.5px;color:var(--muted);font-weight:600}
+.btn{border:0;border-radius:12px;padding:10px 16px;font-weight:800;cursor:pointer;background:var(--soft)}
+.btn.primary{background:var(--c,var(--accent));color:#fff}
+.btn.danger{background:transparent;color:#e5484d;border:1.5px solid #f3c2c3}
+.btn.danger.armed{background:#e5484d;color:#fff;border-color:#e5484d}
+.btn.ghost{background:transparent;border:1.5px solid var(--line)}
+.btn.link{background:transparent;color:var(--muted);text-decoration:underline;padding:10px 6px}
+.btn.sm{padding:7px 12px;font-size:14px}
+.card{background:var(--card);border-radius:18px;box-shadow:var(--shadow);padding:14px;margin-bottom:12px}
+.card h3{margin:0 0 10px;font-size:15px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:12px}
+.tile{position:relative;text-align:left;border:0;background:var(--card);box-shadow:var(--shadow);border-radius:18px;padding:12px 12px 12px 12px;cursor:pointer;display:flex;gap:10px;align-items:flex-start;min-height:76px;overflow:hidden}
+.tile::before{content:"";position:absolute;inset:0 auto 0 0;width:5px;background:var(--c)}
+.tile .ic{width:38px;height:38px;border-radius:12px;background:color-mix(in srgb,var(--c) 16%,transparent);display:grid;place-items:center;font-size:20px;flex:none}
+.tile .tn{font-weight:800;font-size:15.5px}
+.tile .tsub{font-size:12.5px;color:var(--muted);font-weight:600;line-height:1.3;margin-top:2px}
+.tile .tsub b{color:var(--c);font-weight:800}
+.sum{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.stat{background:var(--soft);border-radius:14px;padding:10px 12px}
+.stat .sl{font-size:12.5px;color:var(--muted);font-weight:700}
+.stat .sv{font-size:22px;font-weight:900;color:var(--c)}
+.stat .sd{font-size:12px;color:var(--muted);font-weight:600}
+.list{display:flex;flex-direction:column}
+.item{display:flex;gap:10px;align-items:center;padding:10px 2px;border-bottom:1px solid var(--line);cursor:pointer;background:none;border-left:0;border-right:0;border-top:0;text-align:left;width:100%}
+.item:last-child{border-bottom:0}
+.item .ic{width:34px;height:34px;border-radius:11px;background:color-mix(in srgb,var(--c) 16%,transparent);display:grid;place-items:center;font-size:17px;flex:none}
+.item .it{flex:1;min-width:0}
+.item .t1{font-weight:800;font-size:15px}
+.item .t2{font-size:13px;color:var(--muted);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .tm{font-size:13px;color:var(--muted);font-weight:700;text-align:right;white-space:nowrap}
+.dayhead{font-weight:900;font-size:14px;margin:16px 4px 6px;display:flex;justify-content:space-between;color:var(--ink)}
+.dayhead span{color:var(--muted);font-weight:700;font-size:12.5px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:6px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{border:0;background:var(--card);box-shadow:var(--shadow);border-radius:999px;padding:7px 12px;font-weight:700;font-size:13.5px;white-space:nowrap;cursor:pointer}
+.chip.on{background:var(--ink);color:var(--bg)}
+.empty{color:var(--muted);text-align:center;padding:26px 10px;font-weight:600}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding:6px 0 calc(env(safe-area-inset-bottom) + 6px);z-index:5}
+nav.tabs .in{display:flex;max-width:560px;width:100%}
+nav.tabs button{flex:1;border:0;background:none;padding:6px 0;font-weight:800;font-size:12.5px;color:var(--muted);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px}
+nav.tabs button .e{font-size:21px;filter:grayscale(1);opacity:.7}
+nav.tabs button.on{color:var(--ink)}
+nav.tabs button.on .e{filter:none;opacity:1}
+/* sheet */
+#sheetWrap{position:fixed;inset:0;z-index:20;display:none}
+#sheetWrap.open{display:block}
+.backdrop{position:absolute;inset:0;background:rgba(20,15,25,.45)}
+.sheet{position:absolute;left:0;right:0;bottom:0;max-width:560px;margin:0 auto;background:var(--bg);border-radius:22px 22px 0 0;max-height:92vh;display:flex;flex-direction:column;animation:up .22s ease-out}
+@keyframes up{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
+.sheet form{display:flex;flex-direction:column;min-height:0;flex:1}
+.sheet-head{display:flex;align-items:center;gap:10px;padding:16px 16px 8px}
+.sheet-head .sicon{width:38px;height:38px;border-radius:12px;background:color-mix(in srgb,var(--c) 18%,transparent);display:grid;place-items:center;font-size:20px}
+.sheet-head h2{margin:0;font-size:20px;font-weight:900;flex:1}
+.x{border:0;background:var(--soft);width:34px;height:34px;border-radius:50%;cursor:pointer;font-size:15px}
+.sheet-body{overflow-y:auto;padding:6px 16px 10px;flex:1}
+.sheet-foot{display:flex;gap:10px;padding:10px 16px calc(env(safe-area-inset-bottom) + 14px);border-top:1px solid var(--line)}
+.sheet-foot .primary{flex:1;padding:13px}
+.field{display:block;margin:12px 0}
+.flabel{display:block;font-size:13px;font-weight:800;color:var(--muted);margin-bottom:6px}
+input[type=text],input[type=number],input[type=datetime-local],input[type=date],textarea,select{width:100%;border:1.5px solid var(--line);background:var(--card);border-radius:12px;padding:11px 12px;outline:none;min-height:46px}
+input:focus,textarea:focus,select:focus{border-color:var(--c,var(--accent))}
+textarea{resize:vertical}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg label{flex:1 1 auto;cursor:pointer}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg span{display:block;text-align:center;border:1.5px solid var(--line);background:var(--card);border-radius:12px;padding:9px 10px;font-weight:700;font-size:14px;white-space:nowrap}
+.seg input:checked + span{border-color:var(--c,var(--accent));background:color-mix(in srgb,var(--c,var(--accent)) 14%,var(--card));color:var(--ink)}
+.seg.top span{font-size:15px;padding:11px 8px}
+.stepper{display:flex;align-items:center;gap:6px}
+.stepper button{width:46px;height:46px;border-radius:12px;border:0;background:var(--soft);font-size:22px;font-weight:800;cursor:pointer;flex:none}
+.stepper input{text-align:center;font-weight:800;font-size:18px}
+.stepper .unit{font-weight:800;color:var(--muted);min-width:28px}
+.nurse{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:8px 0 6px}
+.side{aspect-ratio:1;border-radius:50%;border:3px solid var(--line);background:var(--card);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;max-width:150px;width:100%;justify-self:center;transition:transform .1s}
+.side:active{transform:scale(.97)}
+.side b{font-size:30px;font-weight:900}
+.side span{font-variant-numeric:tabular-nums;font-weight:800;font-size:18px;color:var(--muted)}
+.side .st{font-size:11.5px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.side.on{border-color:var(--c);background:color-mix(in srgb,var(--c) 14%,var(--card))}
+.side.on span{color:var(--c)}
+.side.next{border-style:dashed}
+.hint{text-align:center;color:var(--muted);font-size:13.5px;font-weight:700;margin:4px 0}
+.row-btns{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px}
+.bigtimer{width:100%;padding:16px;border-radius:16px;font-size:17px}
+.or{text-align:center;color:var(--muted);font-size:12.5px;font-weight:800;margin:12px 0 0;text-transform:uppercase;letter-spacing:.08em}
+.check{display:flex;gap:10px;align-items:center;font-weight:700;margin:12px 0;cursor:pointer}
+.check input{width:20px;height:20px;accent-color:var(--c)}
+.chart{margin:4px 0 2px}
+.chart svg{width:100%;height:auto;display:block}
+.chart .cap{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px}
+.chart .cap b{font-size:15px;font-weight:800}
+.chart .cap span{font-size:12.5px;color:var(--muted);font-weight:700}
+.legend{display:flex;gap:12px;font-size:12px;color:var(--muted);font-weight:700;margin-top:2px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 84px);transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:700;font-size:14px;opacity:0;pointer-events:none;transition:.2s;z-index:30;max-width:90vw}
+#toast.show{opacity:1;transform:translateX(-50%)}
+[hidden]{display:none!important}
+.muted{color:var(--muted)}
+#login{position:fixed;inset:0;z-index:40;background:var(--bg);display:none;overflow-y:auto}
+#login.show{display:block}
+#login .box{max-width:400px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 48px) 22px 40px;text-align:center}
+#login .logo{width:84px;height:84px;border-radius:24px;margin:0 auto 14px;display:block}
+#login h1{font-size:26px;font-weight:900;margin:0 0 4px}
+#login p{color:var(--muted);font-weight:600;margin:0 0 20px}
+#login form{text-align:left}
+#login .err{color:#e5484d;font-weight:700;font-size:14px;min-height:20px;margin:8px 0;text-align:center}
+#login input{width:100%;border:1.5px solid var(--line);background:var(--card);border-radius:12px;padding:12px;min-height:48px;outline:none}
+#login input:focus{border-color:var(--accent)}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="avatar" id="avatar">👶</div>
+    <div><div class="hname" id="hname">Baby</div><div class="hage" id="hage">Tap ⚙️ to add a birth date</div></div>
+    <button class="iconbtn" id="settingsBtn" aria-label="Settings">⚙️</button>
+  </header>
+  <div id="notice"></div>
+  <div id="timers"></div>
+  <main id="view"></main>
+</div>
+<nav class="tabs"><div class="in">
+  <button data-tab="today" class="on"><span class="e">🏠</span>Today</button>
+  <button data-tab="history"><span class="e">📋</span>History</button>
+  <button data-tab="charts"><span class="e">📊</span>Charts</button>
+  <button data-tab="growth"><span class="e">📏</span>Growth</button>
+</div></nav>
+<div id="sheetWrap"><div class="backdrop" data-close></div><div class="sheet" id="sheet"></div></div>
+<div id="toast"></div>
+<div id="login"><div class="box">
+  <img class="logo" src="icons/icon-192.png" alt="">
+  <h1>Baby Tracker</h1>
+  <p>Sign in to see and log your baby’s day.</p>
+  <form id="loginForm" autocomplete="on">
+    <label class="field"><span class="flabel">Email</span><input type="email" name="email" autocomplete="username" required></label>
+    <label class="field"><span class="flabel">Password</span><input type="password" name="password" autocomplete="current-password" required></label>
+    <div class="err" id="loginErr"></div>
+    <button type="submit" class="btn primary" style="width:100%;padding:14px">Sign in</button>
+    <p class="hint" style="margin-top:14px">Forgot your password? Ask whoever set up the tracker to reset it in Supabase.</p>
+  </form>
+</div></div>
+<input type="file" id="importFile" accept=".json,application/json" hidden>
+
+<script>
+/* ---------- constants ---------- */
+const CATS = {
+  feed:{label:'Feeding',icon:'🍼',color:'#f59e0b'},
+  diaper:{label:'Nappy',icon:'🧷',color:'#14b8a6'},
+  sleep:{label:'Sleep',icon:'🌙',color:'#6366f1'},
+  pump:{label:'Pumping',icon:'🥛',color:'#ec4899'},
+  health:{label:'Health',icon:'💊',color:'#ef4444'},
+  activity:{label:'Activities',icon:'🛁',color:'#22c55e'},
+  growth:{label:'Growth',icon:'📏',color:'#8b5cf6'},
+  milestone:{label:'Milestones',icon:'⭐',color:'#eab308'},
+};
+const DIAPER = {wet:'💧 Wet',dirty:'💩 Dirty',mixed:'💧💩 Mixed',dry:'Dry'};
+const POO_COL = {yellow:'Yellow',green:'Green',brown:'Brown',black:'Black',red:'Red',white:'Pale'};
+const REACT = {liked:'😋 Liked',neutral:'😐 OK',disliked:'😖 Disliked',allergy:'⚠️ Reaction'};
+const HEALTH = {medicine:'💊 Medicine',temp:'🌡️ Temp',vaccine:'💉 Vaccine',symptom:'🤒 Symptom'};
+const ACTS = {bath:'🛁 Bath',tummy:'🤸 Tummy time',outdoor:'🌳 Outdoors',play:'🧸 Play',story:'📖 Story',other:'✨ Other'};
+const MILESTONES = ['First smile','Laughed','Held head up','Rolled over','Sat up','First tooth','Crawled','First word','Pulled to stand','First steps','Slept through the night','First solid food'];
+
+/* ---------- state ---------- */
+let entries = [];
+let profile = {name:'Baby', birth:'', units:'metric'};
+let timers = {};
+let mode = 'loading';  // 'db' | 'local' | 'loading'
+let db = null;
+let readOnly = false;
+let tab = 'today';
+let histFilter = 'all';
+let chartRange = 7;
+let sheetState = null;
+let Sync = null;       // Supabase sync module (sync.js); false when not set up
+let userEmail = '';
+let unsubs = [];
+
+/* ---------- helpers ---------- */
+const $ = s => document.querySelector(s);
+const pad = n => String(n).padStart(2,'0');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,8);
+const imp = () => profile.units === 'imperial';
+function toLocalInput(ms){const d=new Date(ms);return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`}
+function fromLocalInput(s){if(!s) return Date.now(); const t=new Date(s).getTime(); return isNaN(t)?Date.now():t}
+function fmtDur(ms){ms=Math.max(0,ms||0);const m=Math.round(ms/60000);if(m<60) return m+'m';const h=Math.floor(m/60);return h+'h'+(m%60?' '+(m%60)+'m':'')}
+function fmtClock(ms){ms=Math.max(0,ms||0);const s=Math.floor(ms/1000),h=Math.floor(s/3600),m=Math.floor(s/60)%60,ss=s%60;return h?`${h}:${pad(m)}:${pad(ss)}`:`${m}:${pad(ss)}`}
+function ago(ms){const d=Date.now()-ms;if(d<60000) return 'just now';const m=Math.floor(d/60000);if(m<60) return m+'m ago';const h=Math.floor(m/60);if(h<24) return h+'h '+(m%60)+'m ago';const dd=Math.floor(h/24);return dd+'d ago'}
+function fmtTime(ms){return new Date(ms).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}
+function fmtDate(ms){return new Date(ms).toLocaleDateString([], {day:'numeric',month:'short',year:'numeric'})}
+function dayKey(ms){const d=new Date(ms);return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`}
+function startOfDay(ms){const d=new Date(ms);d.setHours(0,0,0,0);return d.getTime()}
+function addDays(ms,n){const d=new Date(ms);d.setDate(d.getDate()+n);return d.getTime()}
+function dayLabel(ms){
+  const s=startOfDay(ms), t=startOfDay(Date.now());
+  if(s===t) return 'Today'; if(s===addDays(t,-1)) return 'Yesterday';
+  return new Date(ms).toLocaleDateString([], {weekday:'long',day:'numeric',month:'short'});
+}
+function ageText(birth){
+  if(!birth) return '';
+  const b=new Date(birth+'T00:00'); if(isNaN(b)) return '';
+  const days=Math.floor((startOfDay(Date.now())-b.getTime())/86400000);
+  if(days<0) return 'Due '+fmtDate(b.getTime());
+  if(days<14) return days+(days===1?' day':' days')+' old';
+  if(days<91){const w=Math.floor(days/7),d=days%7;return `${w} weeks${d?' '+d+(d===1?' day':' days'):''} old`}
+  const now=new Date(); let months=(now.getFullYear()-b.getFullYear())*12+(now.getMonth()-b.getMonth()); if(now.getDate()<b.getDate()) months--;
+  if(months<24){const anchor=new Date(b);anchor.setMonth(b.getMonth()+months);const d=Math.floor((startOfDay(Date.now())-anchor.getTime())/86400000);return `${months} months${d?' '+d+(d===1?' day':' days'):''} old`}
+  const y=Math.floor(months/12),mm=months%12;return `${y} years${mm?' '+mm+' months':''} old`;
+}
+/* units: stored metric (ml, kg, cm, °C) */
+const U = {
+  volUnit:()=>imp()?'oz':'ml', volStep:()=>imp()?0.5:10,
+  volOut:ml=>ml==null||ml===''?'':(imp()?+(ml/29.5735).toFixed(1):Math.round(ml)),
+  volIn:v=>v===''||v==null||isNaN(+v)?null:(imp()?+v*29.5735:+v),
+  vol:ml=>imp()?(ml/29.5735).toFixed(1)+' oz':Math.round(ml)+' ml',
+  wUnit:()=>imp()?'lb':'kg', wStep:()=>imp()?0.1:0.05,
+  wOut:kg=>kg==null?'':(imp()?+(kg*2.20462).toFixed(2):+(+kg).toFixed(3)),
+  wIn:v=>v===''||isNaN(+v)?null:(imp()?+v/2.20462:+v),
+  w:kg=>imp()?(kg*2.20462).toFixed(2)+' lb':(+kg).toFixed(2)+' kg',
+  lUnit:()=>imp()?'in':'cm',
+  lOut:cm=>cm==null?'':(imp()?+(cm/2.54).toFixed(1):+(+cm).toFixed(1)),
+  lIn:v=>v===''||isNaN(+v)?null:(imp()?+v*2.54:+v),
+  l:cm=>imp()?(cm/2.54).toFixed(1)+' in':(+cm).toFixed(1)+' cm',
+  tUnit:()=>imp()?'°F':'°C',
+  tOut:c=>c==null?'':(imp()?+(c*9/5+32).toFixed(1):+(+c).toFixed(1)),
+  tIn:v=>v===''||isNaN(+v)?null:(imp()?(+v-32)*5/9:+v),
+  t:c=>imp()?(c*9/5+32).toFixed(1)+'°F':(+c).toFixed(1)+'°C',
+};
+function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove('show'),2600)}
+function notice(msg){const n=$('#notice');n.textContent=msg||'';n.classList.toggle('show',!!msg)}
+
+/* ---------- storage ---------- */
+const chains = {};
+function serial(key, fn){const p=(chains[key]||Promise.resolve()).catch(()=>{}).then(fn);chains[key]=p;return p}
+function lsGet(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
+function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function clean(o){return JSON.parse(JSON.stringify(o))}
+function handleWriteError(e){
+  if(e && e.code==='invalid_argument'){readOnly=true;notice('You can view this tracker, but you don’t have permission to log entries.');}
+  else if(e && e.code==='quota_exceeded'){toast('Storage is full: delete some old entries.');}
+  else toast('Couldn’t save. Check your connection and try again.');
+}
+async function retryOnce(fn){try{return await fn()}catch(e){if(e&&e.code==='unavailable'){await new Promise(r=>setTimeout(r,600+Math.random()*800));return fn()}throw e}}
+
+const Store = {
+  ready(){ if(mode==='loading'){toast('Still connecting, one moment…');return false} if(readOnly){toast('This tracker is view-only for you.');return false} return true },
+  async saveEntry(e){
+    e=clean(e); const i=entries.findIndex(x=>x.id===e.id); if(i>=0) entries[i]=e; else entries.push(e); sortEntries(); renderAll();
+    if(mode==='db'){ try{ await serial('entries/'+e.id, ()=>retryOnce(()=>db.doc('entries/'+e.id).set(e))) }catch(err){handleWriteError(err)} }
+    else lsSet('bt_entries', entries);
+  },
+  async deleteEntry(id){
+    entries=entries.filter(x=>x.id!==id); renderAll();
+    if(mode==='db'){ try{ await serial('entries/'+id, ()=>retryOnce(()=>db.doc('entries/'+id).delete())) }catch(err){handleWriteError(err)} }
+    else lsSet('bt_entries', entries);
+  },
+  async saveProfile(p){
+    profile=Object.assign({}, profile, p); renderAll();
+    if(mode==='db'){ try{ await serial('meta/profile', ()=>retryOnce(()=>db.doc('meta/profile').set(clean(profile)))) }catch(err){handleWriteError(err)} }
+    else lsSet('bt_profile', profile);
+  },
+  async saveTimers(){
+    renderTimers(); updateTicks();
+    const snap=clean(timers);
+    if(mode==='db'){ try{ await serial('meta/timers', ()=>retryOnce(()=>db.doc('meta/timers').set(snap))) }catch(err){handleWriteError(err)} }
+    else lsSet('bt_timers', timers);
+  },
+};
+function sortEntries(){entries.sort((a,b)=>b.t-a.t)}
+
+function startLocal(){
+  mode='local';
+  entries=lsGet('bt_entries',[]); profile=Object.assign(profile, lsGet('bt_profile',{})); timers=lsGet('bt_timers',{});
+  sortEntries();
+  notice(Sync===false?'Sync isn’t set up yet: entries are saved on this device only.':'Saving on this device only.');
+  renderAll();
+}
+function startDb(d){
+  db=d; mode='db';
+  let loadedOnce=false;
+  const timer=setTimeout(()=>{ if(!loadedOnce) notice('Offline: showing what’s saved on this phone. New entries will sync when you’re back online.') },10000);
+  unsubs.push(()=>clearTimeout(timer));
+  const fail=e=>{clearTimeout(timer); if(e && (e.code==='revoked'||e.code==='invalid_argument')) notice('This account can’t open the tracker. Check the Supabase setup.'); else notice('Lost connection to saved data. Reload to reconnect.')};
+  unsubs.push(db.collection('entries').orderBy('t','desc').limit(5000).onSnapshot(s=>{
+    entries=s.docs.map(d=>Object.assign({}, d.data(), {id:d.id})); sortEntries();
+    if(!s.metadata.fromCache){loadedOnce=true;clearTimeout(timer);notice('')}
+    renderAll(true);
+  }, fail));
+  unsubs.push(db.doc('meta/profile').onSnapshot(s=>{ if(s.exists) profile=Object.assign({name:'Baby',birth:'',units:'metric'}, s.data()); renderAll(true) }, ()=>{}));
+  unsubs.push(db.doc('meta/timers').onSnapshot(s=>{ timers = s.exists ? clean(s.data()) : {}; renderTimers(); updateTicks(); if(tab==='today') renderView(); }, ()=>{}));
+}
+function stopDb(){
+  unsubs.forEach(u=>{try{u()}catch(e){}}); unsubs=[];
+  db=null; mode='loading'; readOnly=false; entries=[]; timers={}; profile={name:'Baby',birth:'',units:'metric'};
+  notice(''); renderAll();
+}
+
+/* ---------- entry descriptions ---------- */
+function describe(e){
+  switch(e.type){
+    case 'feed':
+      if(e.sub==='nursing'){const tot=(e.left||0)+(e.right||0);return {t:'Breastfeed', d:`${fmtDur(tot)} · L ${fmtDur(e.left)} · R ${fmtDur(e.right)}${e.lastSide?' · ended '+e.lastSide:''}`}}
+      if(e.sub==='bottle') return {t:'Bottle · '+(e.milk==='formula'?'Formula':'Breast milk'), d:e.amount!=null?U.vol(e.amount):''};
+      return {t:'Solids'+(e.food?' · '+e.food:''), d:[e.grams?e.grams+' g':'', e.reaction?REACT[e.reaction]:''].filter(Boolean).join(' · ')};
+    case 'diaper': return {t:'Nappy · '+(DIAPER[e.kind]||''), d:[e.color?POO_COL[e.color]:'', e.rash?'Rash':''].filter(Boolean).join(' · ')};
+    case 'sleep': return {t:'Sleep', d:`${fmtDur(e.end-e.t)} · ${fmtTime(e.t)} – ${fmtTime(e.end)}`};
+    case 'pump': {const tot=(e.left||0)+(e.right||0);return {t:'Pumping · '+U.vol(tot), d:[`L ${U.vol(e.left||0)} · R ${U.vol(e.right||0)}`, e.dur?fmtDur(e.dur):''].filter(Boolean).join(' · ')}}
+    case 'health':
+      if(e.sub==='medicine') return {t:'Medicine'+(e.med?' · '+e.med:''), d:e.dose?e.dose+' '+(e.doseUnit||''):''};
+      if(e.sub==='temp') return {t:'Temperature', d:e.temp!=null?U.t(e.temp):''};
+      if(e.sub==='vaccine') return {t:'Vaccine'+(e.vac?' · '+e.vac:''), d:''};
+      return {t:'Symptom'+(e.sym?' · '+e.sym:''), d:''};
+    case 'activity': return {t:(ACTS[e.kind]||'Activity').replace(/^\S+\s/,''), d:e.dur?fmtDur(e.dur):''};
+    case 'growth': return {t:'Growth', d:[e.weight!=null?U.w(e.weight):'', e.length!=null?U.l(e.length):'', e.head!=null?'Head '+U.l(e.head):''].filter(Boolean).join(' · ')};
+    case 'milestone': return {t:e.title||'Milestone', d:''};
+  }
+  return {t:e.type,d:''};
+}
+function entryIcon(e){
+  if(e.type==='activity') return (ACTS[e.kind]||'✨').split(' ')[0];
+  if(e.type==='health') return (HEALTH[e.sub]||'💊').split(' ')[0];
+  if(e.type==='feed' && e.sub==='solids') return '🥣';
+  if(e.type==='feed' && e.sub==='nursing') return '🤱';
+  if(e.type==='diaper' && e.kind==='dirty') return '💩';
+  if(e.type==='diaper' && e.kind==='wet') return '💧';
+  return CATS[e.type]?.icon||'•';
+}
+function itemHTML(e, showDate){
+  const c=CATS[e.type]||{}; const d=describe(e);
+  const sub=[d.d, e.notes?'“'+e.notes+'”':''].filter(Boolean).join(' · ');
+  return `<button class="item" data-edit="${esc(e.id)}" style="--c:${c.color}"><span class="ic">${entryIcon(e)}</span><span class="it"><div class="t1">${esc(d.t)}</div>${sub?`<div class="t2">${esc(sub)}</div>`:''}</span><span class="tm">${fmtTime(e.t)}${showDate?'<br>'+new Date(e.t).toLocaleDateString([], {day:'numeric',month:'short'}):''}</span></button>`;
+}
+
+/* ---------- aggregates ---------- */
+function overlap(a0,a1,b0,b1){return Math.max(0, Math.min(a1,b1)-Math.max(a0,b0))}
+function daySummary(d0){
+  const d1=addDays(d0,1), now=Date.now();
+  const s={feeds:0,nurseMs:0,bottleMl:0,bottles:0,solids:0,sleepMs:0,naps:0,wet:0,dirty:0,diapers:0,pumpMl:0};
+  for(const e of entries){
+    if(e.type==='sleep'){const o=overlap(e.t,e.end,d0,d1);if(o>0){s.sleepMs+=o;if(e.t>=d0&&e.t<d1) s.naps++}continue}
+    if(e.t<d0||e.t>=d1) continue;
+    if(e.type==='feed'){s.feeds++; if(e.sub==='nursing') s.nurseMs+=(e.left||0)+(e.right||0); else if(e.sub==='bottle'){s.bottleMl+=e.amount||0;s.bottles++} else s.solids++}
+    if(e.type==='diaper'){s.diapers++; if(e.kind==='wet'||e.kind==='mixed') s.wet++; if(e.kind==='dirty'||e.kind==='mixed') s.dirty++}
+    if(e.type==='pump') s.pumpMl+=(e.left||0)+(e.right||0);
+  }
+  if(timers.sleep && d0<=now && now<d1+86400000) s.sleepMs+=overlap(timers.sleep.start, now, d0, d1);
+  return s;
+}
+const lastOf=(type,pred)=>entries.find(e=>e.type===type&&(!pred||pred(e)));
+
+/* ---------- nursing timer math ---------- */
+function nurseElapsed(side){const n=timers.nursing;if(!n) return 0;let v=side==='L'?(n.accL||0):(n.accR||0);if(n.side===side&&n.segStart) v+=Date.now()-n.segStart;return v}
+function nextSide(){const l=lastOf('feed',e=>e.sub==='nursing'&&e.lastSide);return l?(l.lastSide==='L'?'R':'L'):null}
+
+/* ---------- rendering ---------- */
+function renderAll(fromSnap){ renderHeader(); renderTimers(); renderView(); updateTicks(); }
+function renderHeader(){
+  $('#hname').textContent=profile.name||'Baby';
+  $('#hage').textContent=ageText(profile.birth)||'Tap ⚙️ to add a birth date';
+  $('#avatar').textContent=profile.emoji||'👶';
+  document.title=(profile.name?profile.name+' · ':'')+'Baby Tracker';
+}
+function renderTimers(){
+  const out=[];
+  if(timers.nursing){const n=timers.nursing;out.push(`<div class="timerbar" style="--c:${CATS.feed.color}"><span class="ti">🤱</span><div class="tt"><div class="tl">${n.side?'Nursing · '+(n.side==='L'?'Left':'Right'):'Nursing · paused'}</div><div class="ts">L <span data-tick="nL"></span> · R <span data-tick="nR"></span></div></div><div class="tv" data-tick="nT"></div><button class="btn sm primary" style="--c:${CATS.feed.color}" data-open-nurse>Open</button></div>`)}
+  if(timers.sleep) out.push(`<div class="timerbar" style="--c:${CATS.sleep.color}"><span class="ti">😴</span><div class="tt"><div class="tl">Sleeping</div><div class="ts">since ${fmtTime(timers.sleep.start)}</div></div><div class="tv" data-tick="sleep"></div><button class="btn sm primary" style="--c:${CATS.sleep.color}" data-stop="sleep">Wake up</button></div>`);
+  if(timers.pump) out.push(`<div class="timerbar" style="--c:${CATS.pump.color}"><span class="ti">🥛</span><div class="tt"><div class="tl">Pumping</div><div class="ts">since ${fmtTime(timers.pump.start)}</div></div><div class="tv" data-tick="pump"></div><button class="btn sm primary" style="--c:${CATS.pump.color}" data-stop="pump">Stop</button></div>`);
+  if(timers.activity){const a=timers.activity;out.push(`<div class="timerbar" style="--c:${CATS.activity.color}"><span class="ti">${(ACTS[a.kind]||'✨').split(' ')[0]}</span><div class="tt"><div class="tl">${esc((ACTS[a.kind]||'Activity').replace(/^\S+\s/,''))}</div><div class="ts">since ${fmtTime(a.start)}</div></div><div class="tv" data-tick="activity"></div><button class="btn sm primary" style="--c:${CATS.activity.color}" data-stop="activity">Stop</button></div>`)}
+  $('#timers').innerHTML=out.join('');
+}
+function updateTicks(){
+  const now=Date.now();
+  document.querySelectorAll('[data-tick]').forEach(el=>{
+    const k=el.dataset.tick; let v=0;
+    if(k==='nL') v=nurseElapsed('L'); else if(k==='nR') v=nurseElapsed('R'); else if(k==='nT') v=nurseElapsed('L')+nurseElapsed('R');
+    else if(timers[k]) v=now-timers[k].start;
+    el.textContent=fmtClock(v);
+  });
+  document.querySelectorAll('.side').forEach(b=>{
+    const s=b.dataset.side, n=timers.nursing, on=n&&n.side===s;
+    b.classList.toggle('on', !!on);
+    b.classList.toggle('next', !n && nextSide()===s);
+    const st=b.querySelector('.st'); if(st) st.textContent= on?'Tap to pause':(!n&&nextSide()===s?'Next side':(n?'Tap to switch':'Tap to start'));
+  });
+  const h=$('#nurseHint'); if(h){const n=timers.nursing;h.textContent=n?`Started ${fmtTime(n.start)} · total ${fmtClock(nurseElapsed('L')+nurseElapsed('R'))}`:(nextSide()?`Last feed ended on the ${nextSide()==='L'?'right':'left'}, so start on the ${nextSide()==='L'?'left':'right'}`:'Tap a side to start the timer')}
+}
+function renderView(){
+  const v=$('#view');
+  if(tab==='today') v.innerHTML=viewToday();
+  else if(tab==='history') v.innerHTML=viewHistory();
+  else if(tab==='charts') v.innerHTML=viewCharts();
+  else v.innerHTML=viewGrowth();
+  updateTicks();
+}
+function tileSub(type){
+  if(type==='feed'){const l=lastOf('feed');if(!l) return 'No feeds yet';const ns=nextSide();return `<b>${ago(l.t)}</b><br>${esc(describe(l).t.replace('Bottle · ','').replace('Breastfeed','Breast'))}${ns?` · next ${ns}`:''}`}
+  if(type==='sleep'){if(timers.sleep) return `<b>Asleep</b> <span data-tick="sleep"></span>`;const l=lastOf('sleep');return l?`Awake <b>${fmtDur(Date.now()-l.end)}</b><br>last nap ${fmtDur(l.end-l.t)}`:'No sleep logged'}
+  if(type==='diaper'){const l=lastOf('diaper');return l?`<b>${ago(l.t)}</b><br>${esc(DIAPER[l.kind]||'')}`:'No nappies yet'}
+  if(type==='pump'){if(timers.pump) return `<b>Pumping</b> <span data-tick="pump"></span>`;const l=lastOf('pump');return l?`<b>${ago(l.t)}</b><br>${U.vol((l.left||0)+(l.right||0))}`:'No sessions yet'}
+  if(type==='health'){const l=lastOf('health');return l?`<b>${ago(l.t)}</b><br>${esc(describe(l).t)}`:'Medicine, temp, vaccines'}
+  if(type==='activity'){if(timers.activity) return `<b>In progress</b> <span data-tick="activity"></span>`;const l=lastOf('activity');return l?`<b>${ago(l.t)}</b><br>${esc(describe(l).t)}`:'Bath, tummy time…'}
+  if(type==='growth'){const l=lastOf('growth',e=>e.weight!=null);return l?`<b>${U.w(l.weight)}</b><br>${fmtDate(l.t)}`:'Weight, length, head'}
+  if(type==='milestone'){const l=lastOf('milestone');return l?`<b>${esc(l.title)}</b><br>${fmtDate(l.t)}`:'Firsts to remember'}
+}
+function viewToday(){
+  const tiles=Object.entries(CATS).map(([k,c])=>`<button class="tile" data-add="${k}" style="--c:${c.color}"><span class="ic">${c.icon}</span><span><div class="tn">${c.label}</div><div class="tsub">${tileSub(k)}</div></span></button>`).join('');
+  const s=daySummary(startOfDay(Date.now()));
+  const feedD=[s.nurseMs?fmtDur(s.nurseMs)+' nursing':'', s.bottles?U.vol(s.bottleMl)+' bottle':'', s.solids?s.solids+' solids':''].filter(Boolean).join(' · ')||'—';
+  const sum=`<div class="card"><h3>Today so far</h3><div class="sum">
+    <div class="stat" style="--c:${CATS.feed.color}"><div class="sl">🍼 Feeds</div><div class="sv">${s.feeds}</div><div class="sd">${feedD}</div></div>
+    <div class="stat" style="--c:${CATS.sleep.color}"><div class="sl">🌙 Sleep</div><div class="sv">${fmtDur(s.sleepMs)}</div><div class="sd">${s.naps} ${s.naps===1?'sleep':'sleeps'}</div></div>
+    <div class="stat" style="--c:${CATS.diaper.color}"><div class="sl">🧷 Nappies</div><div class="sv">${s.diapers}</div><div class="sd">${s.wet} wet · ${s.dirty} dirty</div></div>
+    <div class="stat" style="--c:${CATS.pump.color}"><div class="sl">🥛 Pumped</div><div class="sv">${U.vol(s.pumpMl)}</div><div class="sd">&nbsp;</div></div>
+  </div></div>`;
+  const recent=entries.slice(0,6);
+  const rec=`<div class="card"><h3>Recent</h3>${recent.length?`<div class="list">${recent.map(e=>itemHTML(e, startOfDay(e.t)!==startOfDay(Date.now()))).join('')}</div>`:`<div class="empty">Nothing logged yet. Tap a tile above to add the first entry.</div>`}</div>`;
+  return `<div class="grid">${tiles}</div>${sum}${rec}`;
+}
+function viewHistory(){
+  const chips=[['all','All'],...Object.entries(CATS).map(([k,c])=>[k,c.icon+' '+c.label])].map(([k,l])=>`<button class="chip ${histFilter===k?'on':''}" data-filter="${k}">${l}</button>`).join('');
+  const list=entries.filter(e=>histFilter==='all'||e.type===histFilter);
+  if(!list.length) return `<div class="chips">${chips}</div><div class="card"><div class="empty">No entries yet.</div></div>`;
+  const groups=new Map();
+  for(const e of list){const k=dayKey(e.t);if(!groups.has(k)) groups.set(k,[]);groups.get(k).push(e)}
+  let html=`<div class="chips">${chips}</div>`;
+  for(const [k,arr] of groups){
+    const s=daySummary(startOfDay(arr[0].t));
+    const meta=histFilter==='all'?`${s.feeds} feeds · ${fmtDur(s.sleepMs)} sleep · ${s.diapers} nappies`:`${arr.length} ${arr.length===1?'entry':'entries'}`;
+    html+=`<div class="dayhead">${dayLabel(arr[0].t)}<span>${meta}</span></div><div class="card" style="padding:4px 12px"><div class="list">${arr.map(e=>itemHTML(e)).join('')}</div></div>`;
+  }
+  return html;
+}
+function barChart(title, days, series, fmt, avgFmt){
+  const W=340,H=150,L=34,B=20,T=8,n=days.length;
+  const totals=days.map((_,i)=>series.reduce((a,s)=>a+(s.values[i]||0),0));
+  const max=Math.max(1,...totals); const nice=niceMax(max);
+  const bw=(W-L-6)/n, gap=Math.min(6,bw*.25);
+  let bars='';
+  days.forEach((d,i)=>{let y=H-B;series.forEach(s=>{const v=s.values[i]||0;if(!v) return;const h=(v/nice)*(H-B-T);y-=h;bars+=`<rect x="${L+i*bw+gap/2}" y="${y}" width="${bw-gap}" height="${h}" rx="3" fill="${s.color}"><title>${fmt(v)}</title></rect>`})});
+  const every=n<=7?1:n<=14?2:5;
+  const labels=days.map((d,i)=>i%every===0||i===n-1?`<text x="${L+i*bw+bw/2}" y="${H-5}" text-anchor="middle" font-size="10" fill="currentColor" opacity=".55">${n<=7?new Date(d).toLocaleDateString([], {weekday:'narrow'}):new Date(d).getDate()}</text>`:'').join('');
+  const grid=[0,.5,1].map(f=>{const y=H-B-f*(H-B-T);return `<line x1="${L}" x2="${W}" y1="${y}" y2="${y}" stroke="currentColor" opacity=".1"/><text x="${L-5}" y="${y+3}" text-anchor="end" font-size="9.5" fill="currentColor" opacity=".55">${fmt(nice*f,true)}</text>`}).join('');
+  const nonzero=totals.filter(v=>v>0);const avg=nonzero.length?totals.reduce((a,b)=>a+b,0)/n:0;
+  const legend=series.length>1?`<div class="legend">${series.map(s=>`<span><i style="background:${s.color}"></i>${s.name}</span>`).join('')}</div>`:'';
+  return `<div class="chart"><div class="cap"><b>${title}</b><span>avg ${(avgFmt||fmt)(avg)}/day</span></div><svg viewBox="0 0 ${W} ${H}">${grid}${bars}${labels}</svg>${legend}</div>`;
+}
+function niceMax(m){const p=Math.pow(10,Math.floor(Math.log10(m)));const f=m/p;return (f<=1?1:f<=2?2:f<=5?5:10)*p}
+function viewCharts(){
+  const t0=startOfDay(Date.now()); const days=[];for(let i=chartRange-1;i>=0;i--) days.push(addDays(t0,-i));
+  const S=days.map(daySummary);
+  const seg=`<div class="seg" style="--c:var(--ink);margin-bottom:12px">${[7,14,30].map(n=>`<label><input type="radio" name="range" value="${n}" ${chartRange===n?'checked':''}><span>${n} days</span></label>`).join('')}</div>`;
+  const hrs=v=>(v/3600000).toFixed(1)+'h', cnt=(v,ax)=>ax?Math.round(v):(+v).toFixed(1).replace(/\.0$/,''), vol=(v,ax)=>ax?Math.round(+U.volOut(v)):U.vol(v), mins=(v,ax)=>ax?Math.round(v/60000):fmtDur(v);
+  return seg+
+  `<div class="card">${barChart('🍼 Feeds',days,[{name:'Breast',color:'#f59e0b',values:S.map(s=>s.feeds-s.bottles-s.solids)},{name:'Bottle',color:'#fbbf24',values:S.map(s=>s.bottles)},{name:'Solids',color:'#fde68a',values:S.map(s=>s.solids)}],cnt)}</div>`+
+  `<div class="card">${barChart('🍼 Bottle volume ('+U.volUnit()+')',days,[{color:'#f59e0b',values:S.map(s=>s.bottleMl)}],vol)}</div>`+
+  `<div class="card">${barChart('🤱 Nursing time',days,[{color:'#fb923c',values:S.map(s=>s.nurseMs)}],mins)}</div>`+
+  `<div class="card">${barChart('🌙 Sleep (hours)',days,[{color:'#6366f1',values:S.map(s=>s.sleepMs)}],(v,ax)=>ax?Math.round(v/3600000):hrs(v))}</div>`+
+  `<div class="card">${barChart('🧷 Nappies',days,[{name:'Wet',color:'#14b8a6',values:S.map(s=>s.diapers-s.dirty)},{name:'Dirty',color:'#a16207',values:S.map(s=>s.dirty)}],cnt)}</div>`+
+  `<div class="card">${barChart('🥛 Pumped ('+U.volUnit()+')',days,[{color:'#ec4899',values:S.map(s=>s.pumpMl)}],vol)}</div>`;
+}
+function lineChart(title, pts, fmt, color){
+  if(pts.length===0) return `<div class="chart"><div class="cap"><b>${title}</b></div><div class="empty">No measurements yet</div></div>`;
+  const W=340,H=160,L=40,B=22,T=10,R=10;
+  const xs=pts.map(p=>p.t), ys=pts.map(p=>p.v);
+  let x0=Math.min(...xs),x1=Math.max(...xs); if(x1===x0){x0-=86400000*3;x1+=86400000*3}
+  let y0=Math.min(...ys),y1=Math.max(...ys); const pad=(y1-y0)*.15||Math.abs(y1)*.05||1; y0-=pad; y1+=pad;
+  const X=t=>L+(t-x0)/(x1-x0)*(W-L-R), Y=v=>H-B-(v-y0)/(y1-y0)*(H-B-T);
+  const path=pts.map((p,i)=>(i?'L':'M')+X(p.t).toFixed(1)+' '+Y(p.v).toFixed(1)).join(' ');
+  const grid=[0,.5,1].map(f=>{const v=y0+f*(y1-y0),y=Y(v);return `<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="currentColor" opacity=".1"/><text x="${L-5}" y="${y+3}" text-anchor="end" font-size="9.5" fill="currentColor" opacity=".55">${fmt(v)}</text>`}).join('');
+  const dl=t=>new Date(t).toLocaleDateString([], {day:'numeric',month:'short'});
+  const last=pts[pts.length-1];
+  return `<div class="chart"><div class="cap"><b>${title}</b><span>latest ${fmt(last.v,true)}</span></div><svg viewBox="0 0 ${W} ${H}">${grid}<path d="${path}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round"/>${pts.map(p=>`<circle cx="${X(p.t)}" cy="${Y(p.v)}" r="3.5" fill="${color}"><title>${dl(p.t)}: ${fmt(p.v,true)}</title></circle>`).join('')}<text x="${L}" y="${H-5}" font-size="10" fill="currentColor" opacity=".55">${dl(x0)}</text><text x="${W-R}" y="${H-5}" text-anchor="end" font-size="10" fill="currentColor" opacity=".55">${dl(x1)}</text></svg></div>`;
+}
+function viewGrowth(){
+  const g=entries.filter(e=>e.type==='growth').slice().sort((a,b)=>a.t-b.t);
+  const w=g.filter(e=>e.weight!=null).map(e=>({t:e.t,v:+U.wOut(e.weight)}));
+  const l=g.filter(e=>e.length!=null).map(e=>({t:e.t,v:+U.lOut(e.length)}));
+  const h=g.filter(e=>e.head!=null).map(e=>({t:e.t,v:+U.lOut(e.head)}));
+  const f=(u,dp)=>(v,full)=>(+v).toFixed(full?dp:1)+(full?' '+u:'');
+  const ms=entries.filter(e=>e.type==='milestone');
+  return `<button class="btn primary" style="--c:${CATS.growth.color};width:100%;padding:14px;margin-bottom:12px" data-add="growth">+ Add measurement</button>`+
+  `<div class="card">${lineChart('⚖️ Weight',w,f(U.wUnit(),2),'#8b5cf6')}</div>`+
+  `<div class="card">${lineChart('📏 Length',l,f(U.lUnit(),1),'#a78bfa')}</div>`+
+  `<div class="card">${lineChart('🧠 Head circumference',h,f(U.lUnit(),1),'#c4b5fd')}</div>`+
+  `<div class="card"><h3>⭐ Milestones</h3>${ms.length?`<div class="list">${ms.map(e=>itemHTML(e,true)).join('')}</div>`:'<div class="empty">No milestones yet</div>'}<button class="btn ghost" style="width:100%;margin-top:8px" data-add="milestone">+ Add milestone</button></div>`;
+}
+
+/* ---------- sheet form builders ---------- */
+const field=(label,inner,extra='')=>`<div class="field" ${extra}><span class="flabel">${label}</span>${inner}</div>`;
+const timeField=(name,ms,label='Time')=>field(label,`<input type="datetime-local" name="${name}" value="${toLocalInput(ms)}">`);
+const seg=(name,opts,val,cls='')=>`<div class="seg ${cls}">${Object.entries(opts).map(([v,l])=>`<label><input type="radio" name="${name}" value="${v}" ${v===val?'checked':''}><span>${l}</span></label>`).join('')}</div>`;
+const num=(name,val,step,unit)=>`<div class="stepper"><button type="button" data-step="-${step}">−</button><input name="${name}" type="number" inputmode="decimal" step="any" min="0" value="${val??''}"><span class="unit">${unit}</span><button type="button" data-step="${step}">+</button></div>`;
+const panel=(sub,cur,html)=>`<div class="panel" data-panel="${sub}" ${sub===cur?'':'hidden'}>${html}</div>`;
+function datalist(id, values){const u=[...new Set(values.filter(Boolean))].slice(0,20);return `<datalist id="${id}">${u.map(v=>`<option value="${esc(v)}">`).join('')}</datalist>`}
+
+const BUILD = {
+  feed(e,st){
+    const isNew=!e.id, sub=st.sub;
+    const top=isNew?seg('_sub',{nursing:'🤱 Breast',bottle:'🍼 Bottle',solids:'🥣 Solids'},sub,'top'):'';
+    const nurseTimer=isNew?`<div class="nurse-timer" ${st.manual?'hidden':''}>
+        <div class="nurse"><button type="button" class="side" data-side="L"><b>L</b><span data-tick="nL">0:00</span><em class="st"></em></button><button type="button" class="side" data-side="R"><b>R</b><span data-tick="nR">0:00</span><em class="st"></em></button></div>
+        <p class="hint" id="nurseHint"></p>
+        <div class="row-btns"><button type="button" class="btn link" data-manual>Enter manually</button>${timers.nursing?`<button type="button" class="btn ghost sm" data-nurse-discard>Discard timer</button>`:''}</div></div>`:'';
+    const manual=`<div class="manual" ${isNew&&!st.manual?'hidden':''}>${timeField('n_t',e.t||Date.now()-15*60000,'Start time')}
+        ${field('Left side',num('n_left',e.left!=null?Math.round(e.left/60000):'',1,'min'))}
+        ${field('Right side',num('n_right',e.right!=null?Math.round(e.right/60000):'',1,'min'))}
+        ${field('Finished on',seg('n_last',{L:'Left',R:'Right'},e.lastSide||''))}
+        ${isNew?`<button type="button" class="btn link" data-manual>Use timer instead</button>`:''}</div>`;
+    const lastBottle=lastOf('feed',x=>x.sub==='bottle');
+    const bottle=`${field('Type',seg('b_milk',{breast:'Breast milk',formula:'Formula'},e.milk||lastBottle?.milk||'breast'))}
+        ${field('Amount',num('b_amount',e.amount!=null?U.volOut(e.amount):(lastBottle?U.volOut(lastBottle.amount):''),U.volStep(),U.volUnit()))}
+        ${timeField('b_t',e.t||Date.now())}`;
+    const solids=`${field('Food',`<input type="text" name="s_food" list="foods" placeholder="e.g. Pumpkin" value="${esc(e.food||'')}">`)}${datalist('foods',entries.filter(x=>x.sub==='solids').map(x=>x.food))}
+        ${field('Amount (optional)',num('s_grams',e.grams??'',5,'g'))}
+        ${field('Reaction',seg('s_reaction',REACT,e.reaction||''))}
+        ${timeField('s_t',e.t||Date.now())}`;
+    return top+panel('nursing',sub,nurseTimer+manual)+panel('bottle',sub,bottle)+panel('solids',sub,solids);
+  },
+  diaper(e){
+    return `${field('Type',seg('d_kind',DIAPER,e.kind||'wet','top'))}
+      ${field('Poo colour (optional)',seg('d_color',POO_COL,e.color||''))}
+      <label class="check"><input type="checkbox" name="d_rash" ${e.rash?'checked':''}> Nappy rash</label>
+      ${timeField('d_t',e.t||Date.now())}`;
+  },
+  sleep(e){
+    const isNew=!e.id;
+    const start=isNew&&!timers.sleep?`<button type="button" class="btn primary bigtimer" data-start="sleep">▶︎ Start sleep timer</button><div class="or">or log a past sleep</div>`:'';
+    return `${start}${timeField('sl_t',e.t||Date.now()-60*60000,'Fell asleep')}${timeField('sl_end',e.end||Date.now(),'Woke up')}`;
+  },
+  pump(e,st){
+    const isNew=!e.id, p=st.pending||{};
+    const start=isNew&&!timers.pump&&!st.pending?`<button type="button" class="btn primary bigtimer" data-start="pump">▶︎ Start pump timer</button><div class="or">or log amounts</div>`:'';
+    return `${start}${field('Left',num('p_left',e.left!=null?U.volOut(e.left):'',U.volStep()/2,U.volUnit()))}
+      ${field('Right',num('p_right',e.right!=null?U.volOut(e.right):'',U.volStep()/2,U.volUnit()))}
+      ${field('Duration',num('p_dur',e.dur!=null?Math.round(e.dur/60000):(p.dur!=null?Math.round(p.dur/60000):''),5,'min'))}
+      ${timeField('p_t',e.t||p.t||Date.now())}`;
+  },
+  health(e,st){
+    const sub=st.sub, isNew=!e.id;
+    const meds=entries.filter(x=>x.sub==='medicine');
+    return (isNew?field('',seg('_sub',HEALTH,sub,'top')):'')+
+      panel('medicine',sub,`${field('Medicine',`<input type="text" name="h_med" list="meds" placeholder="e.g. Paracetamol" value="${esc(e.med||'')}">`)}${datalist('meds',meds.map(x=>x.med))}
+        ${field('Dose',`<input type="text" name="h_dose" inputmode="decimal" placeholder="e.g. 2.5" value="${esc(e.dose||'')}">`)}
+        ${field('Unit',seg('h_unit',{ml:'ml',mg:'mg',drops:'drops',tablet:'tablet'},e.doseUnit||meds[0]?.doseUnit||'ml'))}`)+
+      panel('temp',sub,field('Temperature',num('h_temp',e.temp!=null?U.tOut(e.temp):'',0.1,U.tUnit())))+
+      panel('vaccine',sub,field('Vaccine',`<input type="text" name="h_vac" placeholder="e.g. 6-week immunisations" value="${esc(e.vac||'')}">`))+
+      panel('symptom',sub,field('Symptom',`<input type="text" name="h_sym" placeholder="e.g. Runny nose" value="${esc(e.sym||'')}">`))+
+      timeField('h_t',e.t||Date.now());
+  },
+  activity(e){
+    const isNew=!e.id;
+    return `${field('Activity',seg('a_kind',ACTS,e.kind||'bath'))}
+      ${isNew&&!timers.activity?`<button type="button" class="btn primary bigtimer" data-start="activity">▶︎ Start timer</button><div class="or">or log it</div>`:''}
+      ${field('Duration',num('a_dur',e.dur!=null?Math.round(e.dur/60000):'',5,'min'))}
+      ${timeField('a_t',e.t||Date.now())}`;
+  },
+  growth(e){
+    const last=lastOf('growth')||{};
+    return `${field('Weight',num('g_w',e.weight!=null?U.wOut(e.weight):'',U.wStep(),U.wUnit()))}
+      ${field('Length',num('g_l',e.length!=null?U.lOut(e.length):'',0.5,U.lUnit()))}
+      ${field('Head circumference',num('g_h',e.head!=null?U.lOut(e.head):'',0.5,U.lUnit()))}
+      ${last.weight!=null&&!e.id?`<p class="hint">Last: ${describe(last).d} (${fmtDate(last.t)})</p>`:''}
+      ${timeField('g_t',e.t||Date.now(),'Date')}`;
+  },
+  milestone(e){
+    return `${field('Milestone',`<input type="text" name="m_title" list="ms" placeholder="e.g. First smile" value="${esc(e.title||'')}">`)}${datalist('ms',MILESTONES)}
+      ${timeField('m_t',e.t||Date.now(),'Date')}`;
+  },
+};
+const DEFAULT_SUB={feed:'bottle',health:'medicine'};
+
+function openSheet(type, entry=null, opts={}){
+  if(type!=='settings' && !entry && !Store.ready()) return;
+  let sub=entry?.sub||opts.sub||DEFAULT_SUB[type];
+  if(type==='feed'&&!entry&&!opts.sub){ const l=lastOf('feed'); sub=timers.nursing?'nursing':(l?.sub||'nursing'); }
+  sheetState={type, entry, sub, manual:false, pending:opts.pending||null, delArmed:false};
+  renderSheet();
+  $('#sheetWrap').classList.add('open');
+}
+function closeSheet(){$('#sheetWrap').classList.remove('open');sheetState=null;$('#sheet').innerHTML=''}
+function renderSheet(){
+  const st=sheetState; if(!st) return;
+  if(st.type==='settings') return renderSettings();
+  const c=CATS[st.type], e=st.entry||{};
+  $('#sheet').innerHTML=`<form id="sheetForm" style="--c:${c.color}" autocomplete="off">
+    <div class="sheet-head"><span class="sicon">${c.icon}</span><h2>${e.id?'Edit ':''}${c.label}</h2><button type="button" class="x" data-close>✕</button></div>
+    <div class="sheet-body">${BUILD[st.type](e,st)}${field('Notes',`<textarea name="notes" rows="2" placeholder="Optional">${esc(e.notes||'')}</textarea>`)}</div>
+    <div class="sheet-foot">${e.id?`<button type="button" class="btn danger" data-del>Delete</button>`:''}<button type="submit" class="btn primary">Save</button></div></form>`;
+  updateTicks();
+}
+function renderSettings(){
+  $('#sheet').innerHTML=`<form id="settingsForm" style="--c:var(--accent)" autocomplete="off">
+    <div class="sheet-head"><span class="sicon" style="--c:var(--accent)">⚙️</span><h2>Baby &amp; settings</h2><button type="button" class="x" data-close>✕</button></div>
+    <div class="sheet-body">
+      ${field('Name',`<input type="text" name="name" value="${esc(profile.name||'')}" placeholder="Baby's name">`)}
+      ${field('Birth date',`<input type="date" name="birth" value="${esc(profile.birth||'')}">`)}
+      ${field('Avatar',seg('emoji',{'👶':'👶','👧':'👧','👦':'👦','🐣':'🐣','🧸':'🧸','🌸':'🌸','⭐':'⭐'},profile.emoji||'👶'))}
+      ${field('Units',seg('units',{metric:'Metric (ml, kg, cm, °C)',imperial:'Imperial (oz, lb, in, °F)'},profile.units||'metric'))}
+      ${field('Export',`<button type="button" class="btn ghost" data-export style="width:100%">Copy all entries as CSV</button><button type="button" class="btn ghost" data-backup style="width:100%;margin-top:8px">Download backup (JSON)</button>`)}
+      ${field('Import',`<button type="button" class="btn ghost" data-import style="width:100%">Restore from backup (JSON)</button>`)}
+      <p class="hint">${mode==='db'?'Entries sync between everyone signed in.':'Entries are saved on this device only.'}</p>
+      ${userEmail?`<p class="hint">Signed in as ${esc(userEmail)}</p><button type="button" class="btn ghost" data-signout style="width:100%">Sign out</button>`:''}
+    </div>
+    <div class="sheet-foot"><button type="submit" class="btn primary">Save</button></div></form>`;
+}
+
+/* ---------- save handlers ---------- */
+function val(f,n){const el=f.elements[n];return el?el.value:''}
+const numOrNull=v=>v===''||v==null||isNaN(+v)?null:+v;
+function base(st,f,extra){
+  const e=st.entry||{};
+  return Object.assign({id:e.id||uid(), type:st.type, created:e.created||Date.now(), notes:val(f,'notes').trim()}, extra);
+}
+function onSubmit(f){
+  const st=sheetState; let out=null;
+  const sub=f.elements['_sub']?val(f,'_sub'):st.sub;
+  switch(st.type){
+    case 'feed':
+      if(sub==='nursing'){
+        const manualVisible=!f.querySelector('.manual')?.hidden;
+        if(!st.entry && !manualVisible){ if(timers.nursing) return saveNursingTimer(val(f,'notes').trim()); toast('Tap a side to start, or enter it manually'); return; }
+        const L=numOrNull(val(f,'n_left')), R=numOrNull(val(f,'n_right'));
+        if(!L&&!R){toast('Enter minutes for at least one side');return}
+        const t=fromLocalInput(val(f,'n_t')), left=(L||0)*60000, right=(R||0)*60000;
+        out=base(st,f,{sub:'nursing',t,end:t+left+right,left,right,lastSide:val(f,'n_last')||(R&&!L?'R':L&&!R?'L':null)});
+      } else if(sub==='bottle'){
+        const a=U.volIn(val(f,'b_amount')); if(a==null||a<=0){toast('Enter an amount');return}
+        out=base(st,f,{sub:'bottle',milk:val(f,'b_milk')||'breast',amount:a,t:fromLocalInput(val(f,'b_t'))});
+      } else {
+        out=base(st,f,{sub:'solids',food:val(f,'s_food').trim(),grams:numOrNull(val(f,'s_grams')),reaction:val(f,'s_reaction')||null,t:fromLocalInput(val(f,'s_t'))});
+        if(!out.food&&!out.grams){toast('Enter a food');return}
+      }
+      break;
+    case 'diaper':
+      out=base(st,f,{kind:val(f,'d_kind')||'wet',color:val(f,'d_color')||null,rash:f.elements['d_rash'].checked,t:fromLocalInput(val(f,'d_t'))});break;
+    case 'sleep':{
+      const t=fromLocalInput(val(f,'sl_t')), end=fromLocalInput(val(f,'sl_end'));
+      if(end<=t){toast('Wake time must be after sleep time');return}
+      out=base(st,f,{t,end});break;}
+    case 'pump':{
+      const left=U.volIn(val(f,'p_left'))||0, right=U.volIn(val(f,'p_right'))||0;
+      if(!left&&!right){toast('Enter an amount for at least one side');return}
+      const d=numOrNull(val(f,'p_dur'));
+      out=base(st,f,{left,right,dur:d!=null?d*60000:null,t:fromLocalInput(val(f,'p_t'))});break;}
+    case 'health':{
+      const t=fromLocalInput(val(f,'h_t'));
+      if(sub==='medicine'){const med=val(f,'h_med').trim();if(!med){toast('Enter the medicine');return}out=base(st,f,{sub,med,dose:val(f,'h_dose').trim(),doseUnit:val(f,'h_unit'),t})}
+      else if(sub==='temp'){const c=U.tIn(val(f,'h_temp'));if(c==null){toast('Enter a temperature');return}out=base(st,f,{sub,temp:c,t})}
+      else if(sub==='vaccine'){out=base(st,f,{sub,vac:val(f,'h_vac').trim(),t})}
+      else {out=base(st,f,{sub:'symptom',sym:val(f,'h_sym').trim(),t})}
+      break;}
+    case 'activity':{
+      const d=numOrNull(val(f,'a_dur'));
+      out=base(st,f,{kind:val(f,'a_kind')||'other',dur:d!=null?d*60000:null,t:fromLocalInput(val(f,'a_t'))});break;}
+    case 'growth':{
+      const w=U.wIn(val(f,'g_w')), l=U.lIn(val(f,'g_l')), h=U.lIn(val(f,'g_h'));
+      if(w==null&&l==null&&h==null){toast('Enter at least one measurement');return}
+      out=base(st,f,{weight:w,length:l,head:h,t:fromLocalInput(val(f,'g_t'))});break;}
+    case 'milestone':{
+      const title=val(f,'m_title').trim(); if(!title){toast('Name the milestone');return}
+      out=base(st,f,{title,t:fromLocalInput(val(f,'m_t'))});break;}
+  }
+  if(!out) return;
+  Store.saveEntry(out); closeSheet(); toast((st.entry?'Updated ':'Logged ')+describe(out).t.toLowerCase());
+}
+
+/* ---------- timers ---------- */
+function tapSide(s){
+  if(!Store.ready()) return;
+  const now=Date.now(); let n=timers.nursing?Object.assign({},timers.nursing):null;
+  if(!n) n={start:now,side:s,segStart:now,accL:0,accR:0,last:s};
+  else if(n.side===s){ if(s==='L') n.accL+=now-n.segStart; else n.accR+=now-n.segStart; n.side=null; n.segStart=null; }
+  else { if(n.side){ if(n.side==='L') n.accL+=now-n.segStart; else n.accR+=now-n.segStart; } n.side=s; n.segStart=now; n.last=s; }
+  timers=Object.assign({},timers,{nursing:n}); Store.saveTimers();
+  if(sheetState&&sheetState.type==='feed') { const notes=$('#sheetForm textarea[name=notes]')?.value; renderSheet(); if(notes) $('#sheetForm textarea[name=notes]').value=notes; }
+}
+function saveNursingTimer(notes){
+  const n=timers.nursing; if(!n) return; const now=Date.now();
+  let L=n.accL||0,R=n.accR||0; if(n.side==='L') L+=now-n.segStart; if(n.side==='R') R+=now-n.segStart;
+  if(L+R<5000){toast('Timer is under 5 seconds');return}
+  const e={id:uid(),type:'feed',sub:'nursing',t:n.start,end:now,left:L,right:R,lastSide:n.last||n.side,notes:notes||'',created:now};
+  const t=Object.assign({},timers); delete t.nursing; timers=t; Store.saveTimers();
+  Store.saveEntry(e); closeSheet(); toast('Logged breastfeed · '+fmtDur(L+R));
+}
+function startTimer(kind, f){
+  if(!Store.ready()) return;
+  const t=Object.assign({},timers);
+  if(kind==='activity') t.activity={start:Date.now(),kind:val(f,'a_kind')||'other'};
+  else t[kind]={start:Date.now()};
+  timers=t; Store.saveTimers(); closeSheet(); renderView();
+  toast(kind==='sleep'?'Sleep timer started':kind==='pump'?'Pump timer started':'Timer started');
+}
+function stopTimer(kind){
+  if(!Store.ready()) return;
+  const tm=timers[kind]; if(!tm) return; const now=Date.now();
+  const t=Object.assign({},timers); delete t[kind]; timers=t; Store.saveTimers();
+  if(kind==='sleep'){ if(now-tm.start<60000){toast('Sleep under a minute: not saved');renderView();return} const e={id:uid(),type:'sleep',t:tm.start,end:now,notes:'',created:now}; Store.saveEntry(e); toast('Logged sleep · '+fmtDur(now-tm.start)); }
+  else if(kind==='activity'){ const e={id:uid(),type:'activity',kind:tm.kind||'other',t:tm.start,dur:now-tm.start,notes:'',created:now}; Store.saveEntry(e); toast('Logged '+describe(e).t.toLowerCase()+' · '+fmtDur(now-tm.start)); }
+  else if(kind==='pump'){ renderView(); openSheet('pump',null,{pending:{t:tm.start,dur:now-tm.start}}); toast('Now enter how much you pumped'); }
+}
+function exportCSV(){
+  const cols=['date','time','type','sub','details','notes'];
+  const rows=entries.slice().reverse().map(e=>{const d=describe(e);return [dayKey(e.t),fmtTime(e.t),CATS[e.type]?.label||e.type,e.sub||e.kind||'',d.t+(d.d?' — '+d.d:''),e.notes||'']});
+  const csv=[cols,...rows].map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
+  navigator.clipboard.writeText(csv).then(()=>toast('Copied '+rows.length+' entries as CSV'),()=>toast('Copy was blocked by the browser'));
+}
+
+/* ---------- backup / restore ---------- */
+function downloadBackup(){
+  const data={app:'baby-tracker',version:1,exported:new Date().toISOString(),profile,entries};
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,1)],{type:'application/json'}));
+  a.download='baby-tracker-'+dayKey(Date.now())+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+}
+const ENTRY_TYPES=new Set(Object.keys(CATS));
+async function restoreBackup(file){
+  let data; try{data=JSON.parse(await file.text())}catch(e){toast('That file isn’t a backup from this app.');return}
+  const list=(Array.isArray(data)?data:data.entries||[]).filter(e=>e&&typeof e==='object'&&ENTRY_TYPES.has(e.type)&&typeof e.t==='number').map(e=>clean(Object.assign({},e,{id:String(e.id||uid())})));
+  if(!list.length&&!data.profile){toast('No entries found in that file.');return}
+  const have=new Set(entries.map(e=>e.id)); const fresh=list.filter(e=>!have.has(e.id));
+  if(mode==='db'&&Sync){ await Sync.importEntries(fresh); }
+  else { entries.push(...fresh); sortEntries(); lsSet('bt_entries',entries); renderAll(); }
+  if(data.profile&&typeof data.profile==='object'&&(profile.name||'Baby')==='Baby'&&!profile.birth) Store.saveProfile(clean(data.profile));
+  closeSheet(); toast(`Imported ${fresh.length} ${fresh.length===1?'entry':'entries'}`+(list.length>fresh.length?` (${list.length-fresh.length} already here)`:''));
+}
+$('#importFile').addEventListener('change',ev=>{const f=ev.target.files[0];ev.target.value='';if(f) restoreBackup(f)});
+
+/* ---------- events ---------- */
+document.addEventListener('click',ev=>{
+  const t=ev.target.closest('button, [data-close]'); if(!t) return;
+  const d=t.dataset;
+  if(d.close!==undefined){closeSheet();return}
+  if(d.tab){tab=d.tab;document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.toggle('on',b===t));renderView();window.scrollTo(0,0);return}
+  if(d.add){openSheet(d.add);return}
+  if(d.edit){const e=entries.find(x=>x.id===d.edit);if(e) openSheet(e.type,e);return}
+  if(d.filter){histFilter=d.filter;renderView();return}
+  if(d.side){tapSide(d.side);return}
+  if(d.manual!==undefined){const f=$('#sheetForm');const m=f.querySelector('.manual'),tm=f.querySelector('.nurse-timer');const toManual=m.hidden;m.hidden=!toManual;tm.hidden=toManual;sheetState.manual=toManual;return}
+  if(d.nurseDiscard!==undefined){const x=Object.assign({},timers);delete x.nursing;timers=x;Store.saveTimers();renderSheet();toast('Timer discarded');return}
+  if(d.openNurse!==undefined){openSheet('feed',null,{sub:'nursing'});return}
+  if(d.start){startTimer(d.start,$('#sheetForm'));return}
+  if(d.stop){stopTimer(d.stop);return}
+  if(d.step){const inp=t.parentElement.querySelector('input');const step=+d.step;let v=(+inp.value||0)+step;v=Math.max(0,Math.round(v*100)/100);inp.value=v;return}
+  if(d.del!==undefined){if(!sheetState.delArmed){sheetState.delArmed=true;t.classList.add('armed');t.textContent='Tap again to delete';setTimeout(()=>{if(sheetState){sheetState.delArmed=false;t.classList.remove('armed');t.textContent='Delete'}},3000);return}
+    if(!Store.ready()) return; const id=sheetState.entry.id;Store.deleteEntry(id);closeSheet();toast('Entry deleted');return}
+  if(d.export!==undefined){exportCSV();return}
+  if(d.backup!==undefined){downloadBackup();return}
+  if(d.import!==undefined){if(!Store.ready()) return; $('#importFile').click();return}
+  if(d.signout!==undefined){closeSheet();stopDb();Sync.logOut();return}
+});
+$('#settingsBtn').addEventListener('click',()=>openSheet('settings'));
+document.addEventListener('change',ev=>{
+  const t=ev.target;
+  if(t.name==='_sub'&&sheetState){sheetState.sub=t.value;document.querySelectorAll('#sheetForm .panel').forEach(p=>p.hidden=p.dataset.panel!==t.value);updateTicks()}
+  if(t.name==='range'){chartRange=+t.value;renderView()}
+});
+document.addEventListener('submit',ev=>{
+  ev.preventDefault();
+  if(ev.target.id==='settingsForm'){const f=ev.target;if(mode==='loading'){toast('Still connecting, one moment…');return} if(readOnly){toast('This tracker is view-only for you.');return}
+    Store.saveProfile({name:val(f,'name').trim()||'Baby',birth:val(f,'birth'),units:val(f,'units')||'metric',emoji:val(f,'emoji')||'👶'});closeSheet();toast('Saved');return}
+  if(ev.target.id==='sheetForm') onSubmit(ev.target);
+  if(ev.target.id==='loginForm'){const f=ev.target, btn=f.querySelector('[type=submit]');$('#loginErr').textContent='';btn.disabled=true;btn.textContent='Signing in…';
+    Sync.signIn(f.elements.email.value.trim(), f.elements.password.value).catch(e=>{
+      const c=e&&e.code||'';$('#loginErr').textContent=/invalid-credential|wrong-password|user-not-found|invalid-email/.test(c)?'That email or password isn’t right.':c.includes('too-many-requests')?'Too many tries. Wait a minute and try again.':c.includes('network')?'No connection. Check your internet and try again.':'Couldn’t sign in. Try again.';
+    }).finally(()=>{btn.disabled=false;btn.textContent='Sign in'});}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape') closeSheet()});
+setInterval(updateTicks,1000);
+setInterval(()=>{if(tab==='today'||tab==='history') renderView()},30000);
+
+/* ---------- boot ---------- */
+// Entries logged on this phone before sync was set up are sent up once.
+function moveLocalEntries(){
+  const old=lsGet('bt_entries',[]); if(!old.length) return;
+  Sync.importEntries(old.filter(e=>e&&e.id&&ENTRY_TYPES.has(e.type)).map(clean));
+  localStorage.removeItem('bt_entries'); toast('Moved '+old.length+' entries from this phone into the shared tracker');
+}
+renderAll();
+(async()=>{
+  try{ const S=await import('./sync.js'); Sync=S.configured()?S:false; }catch(e){ console.error('Sync failed to load',e); Sync=false; }
+  if(!Sync){ startLocal(); return; }
+  Sync.init(handleWriteError);
+  Sync.onUser(u=>{
+    if(u){ userEmail=u.email||''; $('#login').classList.remove('show'); if(mode!=='db'){ startDb(Sync.db); moveLocalEntries(); } }
+    else { userEmail=''; if(mode==='db') stopDb(); $('#login').classList.add('show'); }
+  });
+})();
+if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
