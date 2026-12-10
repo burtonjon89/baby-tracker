@@ -194,7 +194,7 @@ textarea{resize:vertical}
   <button data-tab="history"><span class="e">📋</span>History</button>
   <button data-tab="foods"><span class="e">🥣</span>Foods</button>
   <button data-tab="charts"><span class="e">📊</span>Charts</button>
-  <button data-tab="milestones"><span class="e">🌟</span>Milestones</button>
+  <button data-tab="milestones"><span class="e">🌟</span>Moments</button>
 </div></nav>
 <div id="sheetWrap"><div class="backdrop" data-close></div><div class="sheet" id="sheet"></div></div>
 <div id="toast"></div>
@@ -222,7 +222,7 @@ const CATS = {
   health:{label:'Health',icon:'💊',color:'#ef4444'},
   activity:{label:'Activities',icon:'🛁',color:'#22c55e',hidden:true},  // hidden: not needed, kept so old entries still show
   growth:{label:'Growth',icon:'📏',color:'#8b5cf6'},
-  milestone:{label:'Milestones',icon:'⭐',color:'#eab308'},
+  milestone:{label:'Moments',icon:'🌟',color:'#eab308'},
 };
 const DIAPER = {wet:'💧 Wet',dirty:'💩 Dirty',mixed:'💧💩 Mixed',dry:'Dry'};
 const POO_COL = {yellow:'🟡 Yellow',green:'🟢 Green',brown:'🟤 Brown',black:'⚫ Black',red:'🔴 Red',white:'⚪ Pale'};
@@ -520,7 +520,7 @@ function tileSub(type){
   if(type==='health'){const l=lastOf('health');return l?`<b>${ago(l.t)}</b><br>${esc(describe(l).t)}`:'Medicine, temp, vaccines'}
   if(type==='activity'){if(timers.activity) return `<b>In progress</b> <span data-tick="activity"></span>`;const l=lastOf('activity');return l?`<b>${ago(l.t)}</b><br>${esc(describe(l).t)}`:'Bath, tummy time…'}
   if(type==='growth'){const l=lastOf('growth',e=>e.weight!=null);return l?`<b>${U.w(l.weight)}</b><br>${fmtDate(l.t)}`:'Weight, length, head'}
-  if(type==='milestone'){const l=lastOf('milestone');return l?`<b>${esc(l.title)}</b><br>${fmtDate(l.t)}`:'Firsts to remember'}
+  if(type==='milestone'){const l=lastOf('milestone');return l?`<b>${esc(l.title)}</b><br>${fmtDate(l.t)}`:'Moments to remember'}
 }
 function viewToday(){
   const tiles=Object.entries(CATS).filter(([k,c])=>!c.hidden).map(([k,c])=>`<button class="tile" data-add="${k}" style="--c:${c.color}"><span class="ic">${c.icon}</span><span><div class="tn">${c.label}</div><div class="tsub">${tileSub(k)}</div></span></button>`).join('');
@@ -608,20 +608,10 @@ function ageMonths(t){ if(!profile.birth) return null; const b=new Date(profile.
 function ageLabel(mo){ if(mo==null||mo<0) return ''; if(mo<3) return Math.max(0,Math.round(mo*4.35))+' wk'; if(mo<24) return Math.floor(mo)+' mo'; const y=Math.floor(mo/12),m=Math.floor(mo%12); return y+' yr'+(m?' '+m+' mo':''); }
 const rangeLabel = a => `usually ${a[0]}–${a[1]} months`;
 function viewMilestones(){
-  const done=new Map(), own=[];
-  for(const e of entries){ if(e.type!=='milestone') continue; const m=msFor(e); if(m){ const d=done.get(m.k); if(!d||e.t<d.t) done.set(m.k,e); } else own.push(e); }
-  const nowMo=ageMonths(Date.now());
-  const next=nowMo==null?[]:MS_LIST.filter(m=>!done.has(m.k)&&m.a[0]<=nowMo+1.5&&m.a[1]>=nowMo).sort((a,b)=>a.a[0]-b.a[0]).slice(0,3);
-  const row=m=>{ const e=done.get(m.k);
-    return e?`<button class="item" data-edit="${esc(e.id)}" style="--c:${CATS.milestone.color}"><span class="ic">${m.e}</span><span class="it"><div class="t1">${esc(m.t)}</div><div class="t2">✅ ${fmtDate(e.t)}${ageMonths(e.t)!=null?' · at '+ageLabel(ageMonths(e.t)):''}${e.notes?' · “'+esc(e.notes)+'”':''}</div></span></button>`
-            :`<div class="item" style="--c:${CATS.milestone.color};cursor:default"><span class="ic" style="filter:grayscale(.7);opacity:.6">${m.e}</span><span class="it"><div class="t1" style="color:var(--muted)">${esc(m.t)}</div><div class="t2">${rangeLabel(m.a)}</div></span><button class="btn sm ghost" data-ms="${m.k}">Tick ✓</button></div>`; };
-  const top=`<div class="card"><h3>🌟 Milestones</h3><div style="display:flex;align-items:baseline;gap:8px"><b style="font-size:34px;font-weight:900;color:${CATS.milestone.color}">${done.size}</b><span class="muted" style="font-weight:700">of ${MS_LIST.length} reached</span></div>
-    <div class="progress"><i style="width:${done.size/MS_LIST.length*100}%;background:linear-gradient(90deg,#fde047,#eab308)"></i></div>
-    ${nowMo==null?'<p class="hint" style="text-align:left">Add his birth date in ⚙️ to see what’s coming up and how old he was for each one.</p>':next.length?`<div class="subhead">🔜 Coming up around now</div><div class="ideas">${next.map(m=>`<button data-ms="${m.k}">${m.e} ${esc(m.t)}</button>`).join('')}</div>`:''}
-    <p class="hint" style="text-align:left;margin-top:10px">Ages are rough guides only: every baby goes at their own pace 💛</p></div>`;
-  const groups=MS_GROUPS.map(([g,ic],i)=>`<div class="card" style="padding:12px 12px 4px"><h3>${ic} ${g}</h3><div class="list">${MS_LIST.filter(m=>m.g===i).map(row).join('')}</div></div>`).join('');
-  const mine=`<div class="card"><h3>✨ Your own moments</h3>${own.length?`<div class="list">${own.sort((a,b)=>b.t-a.t).map(e=>itemHTML(e,true)).join('')}</div>`:'<div class="empty">First haircut, first beach trip… add anything you want to remember.</div>'}<button class="btn ghost" style="width:100%;margin-top:8px" data-add="milestone">+ Add a moment</button></div>`;
-  return top+groups+mine;
+  const ms=entries.filter(e=>e.type==='milestone').sort((a,b)=>b.t-a.t);
+  const rows=ms.map(e=>`<button class="item" data-edit="${esc(e.id)}" style="--c:${CATS.milestone.color}"><span class="ic">${(msFor(e)||{}).e||'🌟'}</span><span class="it"><div class="t1">${esc(e.title||'Moment')}</div><div class="t2">${fmtDate(e.t)}${ageMonths(e.t)!=null?' · at '+ageLabel(ageMonths(e.t)):''}${e.notes?' · “'+esc(e.notes)+'”':''}</div></span></button>`).join('');
+  return `<button class="btn primary" style="--c:${CATS.milestone.color};width:100%;padding:14px;margin-bottom:12px" data-add="milestone">+ Add a moment</button>
+    <div class="card"><h3>🌟 Moments to remember</h3>${ms.length?`<div class="list">${rows}</div>`:'<div class="empty">First smile, first tooth, first beach trip… add anything you want to remember 💛</div>'}</div>`;
 }
 
 /* ---------- foods ---------- */
@@ -741,7 +731,7 @@ const BUILD = {
   },
   milestone(e,st){
     const preset=st.msKey?MS_LIST.find(m=>m.k===st.msKey):null;
-    return `${preset?`<p class="hint" style="font-size:16px;margin:10px 0">${preset.e} ${esc(preset.t)}</p>`:''}${field('Milestone',`<input type="text" name="m_title" list="ms" placeholder="e.g. First smile" value="${esc(e.title||(preset?preset.t:''))}">`,preset?'hidden':'')}${datalist('ms',MILESTONES)}
+    return `${preset?`<p class="hint" style="font-size:16px;margin:10px 0">${preset.e} ${esc(preset.t)}</p>`:''}${field('Moment',`<input type="text" name="m_title" list="ms" placeholder="e.g. First smile" value="${esc(e.title||(preset?preset.t:''))}">`,preset?'hidden':'')}${datalist('ms',MILESTONES)}
       ${timeField('m_t',e.t||Date.now(),'Date')}`;
   },
 };
@@ -838,7 +828,7 @@ function onSubmit(f){
       if(w==null&&l==null&&h==null){toast('Enter at least one measurement');return}
       out=base(st,f,{weight:w,length:l,head:h,t:fromLocalInput(val(f,'g_t'))});break;}
     case 'milestone':{
-      const title=val(f,'m_title').trim(); if(!title){toast('Name the milestone');return}
+      const title=val(f,'m_title').trim(); if(!title){toast('🌟 Name the moment');return}
       const known=msFor({title,key:st.msKey})||msFor({title});
       out=base(st,f,{title,key:known?known.k:null,t:fromLocalInput(val(f,'m_t'))});break;}
   }
