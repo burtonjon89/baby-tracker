@@ -4,8 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Baby Tracker</title>
-<meta name="theme-color" content="#fbf7f3" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#17161c" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbf7f3" id="themeColor">
+<script>
+// Theme: 'auto' follows the phone, or 'light' / 'dark'. Set before the page draws so it never flashes.
+(function(){var t='auto';try{t=localStorage.getItem('bt_theme')||'auto'}catch(e){}
+ var dark=t==='dark'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);
+ document.documentElement.dataset.theme=dark?'dark':'light';})();
+</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -20,9 +25,7 @@
   --bg:#fbf7f3; --card:#ffffff; --ink:#2b2a33; --muted:#8a8794; --line:#eee8e2; --soft:#f4efe9;
   --accent:#ff8a65; --shadow:0 1px 2px rgba(40,30,20,.05),0 4px 14px rgba(40,30,20,.06);
 }
-@media (prefers-color-scheme: dark){
-  :root{--bg:#17161c; --card:#22212a; --ink:#f1eff5; --muted:#9a97a6; --line:#2f2d38; --soft:#2a2833; --shadow:none}
-}
+:root[data-theme=dark]{--bg:#17161c; --card:#22212a; --ink:#f1eff5; --muted:#9a97a6; --line:#2f2d38; --soft:#2a2833; --shadow:none}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Nunito,system-ui,sans-serif;font-size:16px}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -33,7 +36,7 @@ header{display:flex;align-items:center;gap:12px;padding:6px 2px 12px}
 .hage{color:var(--muted);font-size:14px;font-weight:600}
 .iconbtn{margin-left:auto;border:0;background:var(--card);box-shadow:var(--shadow);width:40px;height:40px;border-radius:12px;font-size:18px;cursor:pointer}
 #notice{display:none;margin:0 0 10px;padding:9px 12px;border-radius:12px;background:#fff4d6;color:#7a5a00;font-size:13.5px;font-weight:600}
-@media (prefers-color-scheme: dark){#notice{background:#3a3018;color:#f3d27a}}
+[data-theme=dark] #notice{background:#3a3018;color:#f3d27a}
 #notice.show{display:block}
 .timerbar{display:flex;align-items:center;gap:10px;background:var(--card);box-shadow:var(--shadow);border-radius:16px;padding:10px 12px;margin-bottom:10px;border-left:5px solid var(--c)}
 .timerbar .ti{font-size:22px}
@@ -159,7 +162,9 @@ textarea{resize:vertical}
 .ideas{display:flex;flex-wrap:wrap;gap:6px}
 .ideas button{border:1.5px dashed var(--line);background:var(--card);border-radius:999px;padding:7px 11px;font-weight:700;font-size:14px;cursor:pointer}
 .tag{display:inline-block;font-size:11px;font-weight:800;color:#b45309;background:#fef3c7;border-radius:6px;padding:1px 6px;margin-left:4px;vertical-align:1px}
-@media (prefers-color-scheme: dark){.tag{background:#3a3018;color:#f3d27a}}
+[data-theme=dark] .tag{background:#3a3018;color:#f3d27a}
+:root{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+.iconbtn+.iconbtn{margin-left:8px}
 #login{position:fixed;inset:0;z-index:40;background:var(--bg);display:none;overflow-y:auto}
 #login.show{display:block}
 #login .box{max-width:400px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 48px) 22px 40px;text-align:center}
@@ -177,6 +182,7 @@ textarea{resize:vertical}
   <header>
     <div class="avatar" id="avatar">👶</div>
     <div><div class="hname" id="hname">Baby</div><div class="hage" id="hage">Tap ⚙️ to add a birth date</div></div>
+    <button class="iconbtn" id="themeBtn" aria-label="Switch light or dark mode"></button>
     <button class="iconbtn" id="settingsBtn" aria-label="Settings">⚙️</button>
   </header>
   <div id="notice"></div>
@@ -767,6 +773,7 @@ function renderSettings(){
       ${field('Name',`<input type="text" name="name" value="${esc(profile.name||'')}" placeholder="Baby's name">`)}
       ${field('Birth date',`<input type="date" name="birth" value="${esc(profile.birth||'')}">`)}
       ${field('Avatar',seg('emoji',{'👶':'👶','👧':'👧','👦':'👦','🐣':'🐣','🧸':'🧸','🌸':'🌸','⭐':'⭐'},profile.emoji||'👶'))}
+      ${field('Look',seg('theme',{auto:'📱 Match phone',light:'☀️ Light',dark:'🌙 Dark'},themePref()))}
       ${field('Units',seg('units',{metric:'Metric (ml, kg, cm, °C)',imperial:'Imperial (oz, lb, in, °F)'},profile.units||'metric'))}
       ${field('Export',`<button type="button" class="btn ghost" data-export style="width:100%">Copy all entries as CSV</button><button type="button" class="btn ghost" data-backup style="width:100%;margin-top:8px">Download backup (JSON)</button>`)}
       ${field('Import',`<button type="button" class="btn ghost" data-import style="width:100%">Restore from backup (JSON)</button>`)}
@@ -948,6 +955,21 @@ document.addEventListener('submit',ev=>{
 document.addEventListener('keydown',e=>{if(e.key==='Escape') closeSheet()});
 setInterval(updateTicks,1000);
 setInterval(()=>{if(tab==='today'||tab==='history') renderView()},30000);
+
+/* ---------- theme ---------- */
+const darkMQ=matchMedia('(prefers-color-scheme: dark)');
+function themePref(){ try{return localStorage.getItem('bt_theme')||'auto'}catch(e){return 'auto'} }
+function applyTheme(){
+  const t=themePref(), dark=t==='dark'||(t==='auto'&&darkMQ.matches);
+  document.documentElement.dataset.theme=dark?'dark':'light';
+  $('#themeColor').content=dark?'#17161c':'#fbf7f3';
+  $('#themeBtn').textContent=dark?'☀️':'🌙';
+}
+function setTheme(t){ try{localStorage.setItem('bt_theme',t)}catch(e){} applyTheme(); }
+darkMQ.addEventListener('change',applyTheme);
+$('#themeBtn').addEventListener('click',()=>{ const dark=document.documentElement.dataset.theme==='dark'; setTheme(dark?'light':'dark'); toast(dark?'☀️ Light mode':'🌙 Dark mode'); });
+document.addEventListener('change',ev=>{ if(ev.target.name==='theme') setTheme(ev.target.value); });
+applyTheme();
 
 /* ---------- boot ---------- */
 // Entries logged on this phone before sync was set up are sent up once.
