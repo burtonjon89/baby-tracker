@@ -261,14 +261,14 @@ const MILK = {breast:'🤱 Breast milk',formula:'🍼 Formula'};
 const TEXTURE = {puree:'🥄 Purée',mash:'🥔 Mashed',lumpy:'🧩 Lumpy',finger:'✋ Finger food'};
 // Foods by group. Third value: allergen note (shown as a tag).
 const FOOD_GROUPS = [
-  {k:'veg',name:'Vegetables',e:'🥕',c:'#16a34a',items:[['Asparagus','🌱'],['Beetroot','🟣'],['Broccoli','🥦'],['Butternut squash','🎃'],['Cabbage','🥬'],['Capsicum','🫑'],['Carrot','🥕'],['Cauliflower','🥦'],['Celery','🌿'],['Corn','🌽'],['Cucumber','🥒'],['Eggplant','🍆'],['Green beans','🫛'],['Kale','🥬'],['Leek','🧅'],['Mushroom','🍄'],['Onion','🧅'],['Parsnip','🥕'],['Potato','🥔'],['Pumpkin','🎃'],['Spinach','🥬'],['Sweet potato','🍠'],['Zucchini','🥒']]},
-  {k:'fruit',name:'Fruit',e:'🍎',c:'#f59e0b',items:[['Apple','🍎'],['Apricot','🍑'],['Avocado','🥑'],['Banana','🍌'],['Blueberry','🫐'],['Cherry','🍒'],['Coconut','🥥'],['Dragon fruit','🐉'],['Grape (quartered)','🍇'],['Kiwi','🥝'],['Mandarin','🍊'],['Mango','🥭'],['Melon','🍈'],['Nectarine','🍑'],['Orange','🍊'],['Papaya','🧡'],['Peach','🍑'],['Pear','🍐'],['Pineapple','🍍'],['Plum','🟣'],['Prune','🟤'],['Raspberry','🍓'],['Strawberry','🍓'],['Tomato','🍅'],['Watermelon','🍉']]},
-  {k:'grain',name:'Grains & cereals',e:'🌾',c:'#ca8a04',items:[['Baby rice cereal','🍚'],['Barley','🌾','Wheat/gluten'],['Bread / toast','🍞','Wheat'],['Couscous','🌾','Wheat'],['Millet','🌾'],['Oats / porridge','🥣'],['Pasta','🍝','Wheat'],['Polenta','🌽'],['Quinoa','🌾'],['Rice','🍚'],['Weet-Bix','🥣','Wheat']]},
-  {k:'meat',name:'Meat & poultry',e:'🍗',c:'#dc2626',items:[['Beef','🥩'],['Chicken','🍗'],['Lamb','🍖'],['Liver','🥩'],['Pork','🥓'],['Turkey','🦃']]},
-  {k:'sea',name:'Seafood',e:'🐟',c:'#0284c7',items:[['Barramundi','🐟','Fish'],['Cod','🐟','Fish'],['Crab','🦀','Shellfish'],['Prawns','🦐','Shellfish'],['Salmon','🐟','Fish'],['Sardines','🐟','Fish'],['Snapper','🐟','Fish'],['Trout','🐟','Fish'],['Tuna','🐟','Fish']]},
-  {k:'beans',name:'Beans & legumes',e:'🫘',c:'#be123c',items:[['Black beans','🫘'],['Butter beans','🫘'],['Cannellini beans','🫘'],['Chickpeas','🫘'],['Edamame','🫛','Soy'],['Kidney beans','🫘'],['Lentils','🫘'],['Peas','🫛'],['Peanut butter','🥜','Peanut'],['Tofu','⬜','Soy']]},
-  {k:'dairy',name:'Dairy & eggs',e:'🥛',c:'#7c3aed',items:[['Butter','🧈',"Cow's milk"],['Cheddar','🧀',"Cow's milk"],['Cottage cheese','🧀',"Cow's milk"],['Cream cheese','🧀',"Cow's milk"],['Egg','🥚','Egg'],['Goat cheese','🧀',"Goat's milk"],['Mozzarella','🧀',"Cow's milk"],['Ricotta','🧀',"Cow's milk"],['Yoghurt','🥛',"Cow's milk"]]},
-  {k:'nuts',name:'Nuts & seeds',e:'🥜',c:'#92400e',items:[['Almond butter','🌰','Tree nut'],['Cashew butter','🌰','Tree nut'],['Chia seeds','⚫'],['Hazelnut (ground)','🌰','Tree nut'],['Sesame / tahini','🫘','Sesame'],['Walnut (ground)','🌰','Tree nut']]},
+  {k:'veg',name:'Vegetables',e:'🥕',c:'#16a34a',items:[['Asparagus','🌱'],['Beetroot','🟣'],['Bok choy','🥬'],['Broccoli','🥦'],['Brussels sprouts','🥬'],['Butternut squash','🎃'],['Cabbage','🥬'],['Capsicum','🫑'],['Carrot','🥕'],['Cauliflower','🥦'],['Celery','🌿'],['Corn','🌽'],['Cucumber','🥒'],['Eggplant','🍆'],['Green beans','🫛'],['Kale','🥬'],['Leek','🧅'],['Mushroom','🍄'],['Onion','🧅'],['Parsnip','🥕'],['Potato','🥔'],['Pumpkin','🎃'],['Silverbeet','🥬'],['Snow peas','🫛'],['Spinach','🥬'],['Sweet potato','🍠'],['Zucchini','🥒']]},
+  {k:'fruit',name:'Fruit',e:'🍎',c:'#f59e0b',items:[['Apple','🍎'],['Apricot','🍑'],['Avocado','🥑'],['Banana','🍌'],['Blackberry','🫐'],['Blueberry','🫐'],['Cherry','🍒'],['Coconut','🥥'],['Dragon fruit','🐉'],['Fig','🟣'],['Grape (quartered)','🍇'],['Honeydew','🍈'],['Kiwi','🥝'],['Lychee','⚪'],['Mandarin','🍊'],['Mango','🥭'],['Nectarine','🍑'],['Orange','🍊'],['Papaya','🧡'],['Passionfruit','🟣'],['Peach','🍑'],['Pear','🍐'],['Persimmon','🟠'],['Pineapple','🍍'],['Plum','🟣'],['Prune','🟤'],['Raspberry','🍓'],['Rockmelon','🍈'],['Strawberry','🍓'],['Tomato','🍅'],['Watermelon','🍉']]},
+  {k:'grain',name:'Grains & cereals',e:'🌾',c:'#ca8a04',items:[['Baby rice cereal','🍚'],['Barley','🌾','Wheat/gluten'],['Bread / toast','🍞','Wheat'],['Couscous','🌾','Wheat'],['Millet','🌾'],['Noodles','🍜','Wheat'],['Oats / porridge','🥣'],['Pasta','🍝','Wheat'],['Polenta','🌽'],['Quinoa','🌾'],['Rice','🍚'],['Weet-Bix','🥣','Wheat']]},
+  {k:'meat',name:'Meat & poultry',e:'🍗',c:'#dc2626',items:[['Beef','🥩'],['Chicken','🍗'],['Kangaroo','🦘'],['Lamb','🍖'],['Liver','🥩'],['Pork','🥓'],['Turkey','🦃'],['Veal','🥩']]},
+  {k:'sea',name:'Seafood',e:'🐟',c:'#0284c7',items:[['Barramundi','🐟','Fish'],['Cod','🐟','Fish'],['Crab','🦀','Shellfish'],['Flathead','🐟','Fish'],['Mussels','🦪','Shellfish'],['Prawns','🦐','Shellfish'],['Salmon','🐟','Fish'],['Sardines','🐟','Fish'],['Snapper','🐟','Fish'],['Squid','🦑','Shellfish'],['Trout','🐟','Fish'],['Tuna','🐟','Fish'],['Whiting','🐟','Fish']]},
+  {k:'beans',name:'Beans & legumes',e:'🫘',c:'#be123c',items:[['Baked beans','🫘'],['Black beans','🫘'],['Butter beans','🫘'],['Cannellini beans','🫘'],['Chickpeas','🫘'],['Edamame','🫛','Soy'],['Hummus','🫘','Sesame'],['Kidney beans','🫘'],['Lentils','🫘'],['Peas','🫛'],['Peanut butter','🥜','Peanut'],['Tofu','⬜','Soy']]},
+  {k:'dairy',name:'Dairy & eggs',e:'🥛',c:'#7c3aed',items:[['Butter','🧈',"Cow's milk"],['Cheddar','🧀',"Cow's milk"],['Cottage cheese','🧀',"Cow's milk"],["Cow's milk (in food)",'🥛',"Cow's milk"],['Cream cheese','🧀',"Cow's milk"],['Custard','🍮',"Cow's milk, egg"],['Egg','🥚','Egg'],['Feta','🧀','Milk'],['Goat cheese','🧀',"Goat's milk"],['Mozzarella','🧀',"Cow's milk"],['Parmesan','🧀',"Cow's milk"],['Ricotta','🧀',"Cow's milk"],['Yoghurt','🥛',"Cow's milk"]]},
+  {k:'nuts',name:'Nuts & seeds',e:'🥜',c:'#92400e',items:[['Almond butter','🌰','Tree nut'],['Cashew butter','🌰','Tree nut'],['Chia seeds','⚫'],['Hazelnut (ground)','🌰','Tree nut'],['Macadamia (ground)','🌰','Tree nut'],['Pecan (ground)','🌰','Tree nut'],['Pistachio (ground)','🌰','Tree nut'],['Pumpkin seeds (ground)','🎃'],['Sesame / tahini','🫘','Sesame'],['Walnut (ground)','🌰','Tree nut']]},
 ];
 // Prep notes, from Australian guidance (NHMRC Infant Feeding Guidelines, ASCIA). Hard raw foods are a choking risk until 3.
 const FOOD_NOTE = {
@@ -281,7 +281,11 @@ const FOOD_NOTE = {
   'Sardines':'Mash the soft bones in','Tuna':'Canned in springwater is fine','Liver':'Small amounts',
   'Peanut butter':[[0,'Smooth only, stirred into food'],[8,'Smooth only, thinly spread on toast fingers']],'Almond butter':'Smooth only, thinly spread','Cashew butter':'Smooth only, thinly spread',
   'Hazelnut (ground)':[[0,'Finely ground, never whole (until 5)'],[60,'Whole nuts are OK from 5']],'Walnut (ground)':[[0,'Finely ground, never whole (until 5)'],[60,'Whole nuts are OK from 5']],'Sesame / tahini':'Smooth tahini, stirred in',
-  'Chia seeds':'Soak or grind first','Goat cheese':[[0,"Cheese is fine. Goat's milk isn't a drink before 1"],[12,'Fine']],
+  'Chia seeds':'Soak or grind first','Lychee':[[0,'Peel, seed out, quarter (until 5)'],[60,'Peel, seed out, halve']],'Squid':'Cook until tender, chop very fine',
+  'Mussels':'Cook well, chop fine. Throw out any that stay shut','Feta':'Salty: small amounts, rinse it','Parmesan':'Salty: a sprinkle only','Baked beans':'Salt-reduced kind',
+  'Custard':'Plain, low sugar','Fig':'Ripe and soft','Persimmon':'Very ripe and soft, skin off','Brussels sprouts':'Steam soft, quarter',
+  'Macadamia (ground)':[[0,'Finely ground, never whole (until 5)'],[60,'Whole nuts are OK from 5']],'Pecan (ground)':[[0,'Finely ground, never whole (until 5)'],[60,'Whole nuts are OK from 5']],
+  'Pistachio (ground)':[[0,'Finely ground, never whole (until 5)'],[60,'Whole nuts are OK from 5']],'Pumpkin seeds (ground)':'Finely ground, never whole','Goat cheese':[[0,"Cheese is fine. Goat's milk isn't a drink before 1"],[12,'Fine']],
   'Yoghurt':'Plain, full-fat','Cottage cheese':'Full-fat','Kidney beans':'Well cooked or canned',
 };
 // Pick the note for his age (months; no birth date = treat as a new eater).
@@ -296,7 +300,7 @@ function textureTip(mo){ if(mo==null) return '';
   if(mo<36) return '🍽️ 12 months+: family foods, chopped up. Still cook or grate hard raw foods until 3.';
   return '🍽️ Family foods. Still no whole nuts until 5.'; }
 // Iron-rich: NHMRC says first foods should include iron-rich foods.
-const IRON = new Set(['Baby rice cereal','Weet-Bix','Beef','Lamb','Liver','Chicken','Pork','Turkey','Salmon','Sardines','Tuna','Barramundi','Lentils','Chickpeas','Kidney beans','Black beans','Tofu','Egg']);
+const IRON = new Set(['Kangaroo','Veal','Mussels','Baby rice cereal','Weet-Bix','Beef','Lamb','Liver','Chicken','Pork','Turkey','Salmon','Sardines','Tuna','Barramundi','Lentils','Chickpeas','Kidney beans','Black beans','Tofu','Egg']);
 // Not suitable before 12 months (NHMRC / NSW Health). Shown for info only, not tickable.
 const LATER = [
   ['Honey','🍯','Risk of infant botulism. From 12 months',12,'Honey is OK now (still go easy on sugar)'],
