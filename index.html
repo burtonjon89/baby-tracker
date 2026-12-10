@@ -170,6 +170,12 @@ textarea{resize:vertical}
 .frow .fe{font-size:20px;width:26px;text-align:center;flex:none}
 .frow .fn{flex:1;min-width:0;font-weight:700}
 .frow .fn div{font-size:12px;color:var(--muted);font-weight:600}
+.frow .fn .fnote{font-size:11.5px;color:var(--muted);font-weight:600;line-height:1.3}
+.tag.iron{color:#b91c1c;background:#fee2e2}
+[data-theme=dark] .tag.iron{background:#3a1c1c;color:#fca5a5}
+.gnote{font-size:12.5px;font-weight:600;color:var(--muted);background:var(--soft);border-radius:10px;padding:8px 10px;margin:6px 0}
+.alert{border-left:4px solid #ef4444}
+.frow.later .tick{visibility:hidden}
 .frow .rx{display:flex;gap:2px;flex:none}
 .frow .rx button{border:0;background:none;font-size:18px;padding:4px;border-radius:8px;cursor:pointer;opacity:.35;filter:grayscale(1)}
 .frow .rx button.sel{opacity:1;filter:none;background:var(--soft)}
@@ -250,8 +256,48 @@ const FOOD_GROUPS = [
   {k:'meat',name:'Meat & poultry',e:'🍗',c:'#dc2626',items:[['Beef','🥩'],['Chicken','🍗'],['Lamb','🍖'],['Liver','🥩'],['Pork','🥓'],['Turkey','🦃']]},
   {k:'sea',name:'Seafood',e:'🐟',c:'#0284c7',items:[['Barramundi','🐟','Fish'],['Cod','🐟','Fish'],['Crab','🦀','Shellfish'],['Prawns','🦐','Shellfish'],['Salmon','🐟','Fish'],['Sardines','🐟','Fish'],['Snapper','🐟','Fish'],['Trout','🐟','Fish'],['Tuna','🐟','Fish']]},
   {k:'beans',name:'Beans & legumes',e:'🫘',c:'#be123c',items:[['Black beans','🫘'],['Butter beans','🫘'],['Cannellini beans','🫘'],['Chickpeas','🫘'],['Edamame','🫛','Soy'],['Kidney beans','🫘'],['Lentils','🫘'],['Peas','🫛'],['Peanut butter','🥜','Peanut'],['Tofu','⬜','Soy']]},
-  {k:'dairy',name:'Dairy & eggs',e:'🥛',c:'#7c3aed',items:[['Butter','🧈',"Cow's milk"],['Cheddar','🧀',"Cow's milk"],['Cottage cheese','🧀',"Cow's milk"],['Cream cheese','🧀',"Cow's milk"],['Egg','🥚','Egg'],['Goat cheese','🧀','Goat milk'],['Mozzarella','🧀',"Cow's milk"],['Ricotta','🧀',"Cow's milk"],['Yoghurt','🥛',"Cow's milk"]]},
+  {k:'dairy',name:'Dairy & eggs',e:'🥛',c:'#7c3aed',items:[['Butter','🧈',"Cow's milk"],['Cheddar','🧀',"Cow's milk"],['Cottage cheese','🧀',"Cow's milk"],['Cream cheese','🧀',"Cow's milk"],['Egg','🥚','Egg'],['Goat cheese','🧀',"Goat's milk"],['Mozzarella','🧀',"Cow's milk"],['Ricotta','🧀',"Cow's milk"],['Yoghurt','🥛',"Cow's milk"]]},
   {k:'nuts',name:'Nuts & seeds',e:'🥜',c:'#92400e',items:[['Almond butter','🌰','Tree nut'],['Cashew butter','🌰','Tree nut'],['Chia seeds','⚫'],['Hazelnut (ground)','🌰','Tree nut'],['Sesame / tahini','🫘','Sesame'],['Walnut (ground)','🌰','Tree nut']]},
+];
+// Prep notes, from Australian guidance (NHMRC Infant Feeding Guidelines, ASCIA). Hard raw foods are a choking risk until 3.
+const FOOD_NOTE = {
+  'Apple':[[0,'Cook soft or grate (no raw pieces until 3)'],[36,'Raw is OK now: thin sticks or slices']],'Pear':[[0,'Cook soft or grate if firm'],[36,'Raw is OK now: thin slices']],'Carrot':[[0,'Cook soft or grate (no raw pieces until 3)'],[36,'Raw is OK now: thin sticks or slices']],'Celery':[[0,'Cook soft or grate (no raw pieces until 3)'],[36,'Raw is OK now: thin sticks or slices']],
+  'Capsicum':[[0,'Cook soft'],[36,'Raw is OK now: thin strips']],'Corn':[[0,'Mash or blend the kernels'],[12,'Squash kernels or serve on the cob to gnaw']],'Beetroot':'Cook soft','Parsnip':'Cook soft','Broccoli':'Steam soft','Cauliflower':'Steam soft',
+  'Grape (quartered)':[[0,'Quarter lengthways (until 5)'],[60,'Halve lengthways']],'Blueberry':[[0,'Squash flat'],[12,'Squash or halve'],[36,'Whole is OK if he chews well']],'Cherry':[[0,'Pit and quarter'],[60,'Pit and halve']],'Tomato':[[0,'Quarter cherry tomatoes (until 5)'],[60,'Halve cherry tomatoes']],
+  'Apricot':'Remove the stone','Nectarine':'Remove the stone','Peach':'Remove the stone','Plum':'Remove the stone','Prune':'Chop finely',
+  'Coconut':'Grated, desiccated or as cream','Butter':'Only a little: no need to add fat','Cheddar':[[0,'Grate it'],[9,'Grated or thin slices']],'Baby rice cereal':[[0,'Choose iron-fortified'],[12,'Fine to phase out: family grains instead']],
+  'Weet-Bix':'Soften with milk','Egg':'Well cooked, white and yolk set. Never raw','Prawns':[[0,'Cook well, mince or chop fine'],[12,'Cook well, chop small']],'Crab':'Cook well, check for shell',
+  'Sardines':'Mash the soft bones in','Tuna':'Canned in springwater is fine','Liver':'Small amounts',
+  'Peanut butter':[[0,'Smooth only, stirred into food'],[8,'Smooth only, thinly spread on toast fingers']],'Almond butter':'Smooth only, thinly spread','Cashew butter':'Smooth only, thinly spread',
+  'Hazelnut (ground)':[[0,'Finely ground, never whole (until 5)'],[60,'Whole nuts are OK from 5']],'Walnut (ground)':[[0,'Finely ground, never whole (until 5)'],[60,'Whole nuts are OK from 5']],'Sesame / tahini':'Smooth tahini, stirred in',
+  'Chia seeds':'Soak or grind first','Goat cheese':[[0,"Cheese is fine. Goat's milk isn't a drink before 1"],[12,'Fine']],
+  'Yoghurt':'Plain, full-fat','Cottage cheese':'Full-fat','Kidney beans':'Well cooked or canned',
+};
+// Pick the note for his age (months; no birth date = treat as a new eater).
+function foodNote(n,mo){ const v=FOOD_NOTE[n]; if(!v||typeof v==='string') return v||''; const m=mo==null?0:mo; let t=''; for(const [a,x] of v) if(m>=a) t=x; return t; }
+const babyMo=()=>ageMonths(Date.now());
+// Texture stage by age (NHMRC: purées and mashes from around 6 months, family foods by 12 months).
+function textureTip(mo){ if(mo==null) return '';
+  if(mo<6) return '🍼 Under 6 months: milk only for now. Solids start around 6 months, when he shows he is ready (not before 4).';
+  if(mo<8) return '🥄 Around 6–7 months: smooth purées and soft mashes, then thicker as he copes.';
+  if(mo<10) return '🥔 Around 8–9 months: mashed and lumpy food, plus soft finger foods he can hold.';
+  if(mo<12) return '✋ Around 10–11 months: chopped and minced food and finger foods. Getting close to family meals.';
+  if(mo<36) return '🍽️ 12 months+: family foods, chopped up. Still cook or grate hard raw foods until 3.';
+  return '🍽️ Family foods. Still no whole nuts until 5.'; }
+// Iron-rich: NHMRC says first foods should include iron-rich foods.
+const IRON = new Set(['Baby rice cereal','Weet-Bix','Beef','Lamb','Liver','Chicken','Pork','Turkey','Salmon','Sardines','Tuna','Barramundi','Lentils','Chickpeas','Kidney beans','Black beans','Tofu','Egg']);
+// Not suitable before 12 months (NHMRC / NSW Health). Shown for info only, not tickable.
+const LATER = [
+  ['Honey','🍯','Risk of infant botulism. From 12 months',12,'Honey is OK now (still go easy on sugar)'],
+  ["Cow's milk as a drink",'🥛','Fine in food; as a main drink from 12 months',12,"Full-fat cow's milk as a drink is OK now (full-fat until 2, about 500 mL a day max)"],
+  ["Goat's or sheep's milk drinks",'🥤','Not as a drink before 12 months',12,"OK as a drink now, full-fat"],
+  ['Juice, tea, coffee, soft drink','🧃','Water and milk are the best drinks',null],
+  ['Raw or runny egg','🍳','Cook egg until the white and yolk are set',null],
+  ['Popcorn','🍿','Choking risk. Not under 3',36,'Popcorn is OK now, sitting down'],
+  ['Whole nuts, nut pieces','🥜','Choking risk. Smooth pastes or ground only until 5',60,'Whole nuts are OK now, sitting down'],
+  ['Added salt, sugar, stock cubes','🧂','No added salt or sugar. Skip salty sauces and processed meats',null],
+  ['Shark (flake), swordfish, marlin','🦈','High mercury. Max one small serve a fortnight, no other fish that fortnight (under 6)',72,'Adult fish limits apply now'],
+  ['Orange roughy, catfish','🐟','Higher mercury. Max one small serve a week, no other fish that week (under 6)',72,'Adult fish limits apply now'],
 ];
 // Ideas are offered in this order first: common first foods, then the rest of each group.
 const IDEA_ORDER = ['Pumpkin','Sweet potato','Carrot','Avocado','Banana','Apple','Pear','Baby rice cereal','Oats / porridge','Potato','Peas','Broccoli','Zucchini','Mango','Blueberry','Chicken','Beef','Yoghurt','Egg','Peanut butter','Salmon','Bread / toast','Lentils'];
@@ -665,11 +711,20 @@ function foodPicker(selected, extra){
     <div class="subhead">✨ Ideas to try next</div><div class="foodpick ${tried.length||custom.length?'':'mine'}">${ideas.map(n=>foodChip(n,sel.has(n.toLowerCase()))).join('')}</div>
     ${rest.length?`${restSel?'':'<button type="button" class="btn link" data-more-foods>Show all foods</button>'}<div class="foodpick rest" ${restSel?'':'hidden'} style="margin-top:6px">${rest.map(n=>foodChip(n,sel.has(n.toLowerCase()))).join('')}</div>`:''}
     <div class="addfood"><input type="text" name="s_other" placeholder="➕ Another food…" autocomplete="off"><button type="button" class="btn sm" data-add-food>Add</button></div>
-    <p class="hint" style="text-align:left;font-weight:600">⚠️ marks common allergens: offer one new one at a time.</p>`;
+    <p class="hint" style="text-align:left;font-weight:600">⚠️ marks common allergens: only one new allergen per meal.</p>`;
 }
 let foodFilter='all', openGroups=new Set();
+const groupNote=(k,mo)=>{ const v=GROUP_NOTE[k]; return typeof v==='function'?v(mo??0):v; };
+const GROUP_NOTE = {
+  sea:'🐟 Fish is great from 6 months. Most fish is fine 2 to 3 times a week. Skip shark (flake), swordfish, marlin, orange roughy and catfish: they are high in mercury (FSANZ).',
+  nuts:m=>m<60?'🥜 Smooth nut butters or finely ground nuts only. No whole nuts or pieces until 5 (choking risk).':'🥜 Whole nuts are OK now. Make sure he sits down to eat them.',
+  dairy:m=>m<12?"🥛 Yoghurt, cheese and milk in cooking are fine from 6 months. Cow's milk as his main drink waits until 12 months.":"🥛 Full-fat cow's milk is fine as a drink now (until 2, then reduced-fat is OK). Keep it to about 500 mL a day so he still eats well.",
+  meat:'💪 Meat is one of the best iron sources. Offer iron-rich food every day from 6 months.',
+  veg:m=>m<36?'🥕 Cook hard veg until soft, or grate them. No raw hard pieces until 3 (choking risk).':'🥕 Raw veg is OK now, cut into thin sticks.',
+};
 const REACT_ICON={liked:'😋',neutral:'😐',disliked:'😖',allergy:'⚠️'};
 function viewFoods(){
+  const mo=babyMo();
   const stats=new Map(foodStats().map(x=>[x.name.toLowerCase(),x]));
   const customs=Object.values(foodMarks).filter(f=>f&&f.name&&!FOOD_INFO[f.name.toLowerCase()]);
   const mealOnly=[...stats.values()].filter(x=>!FOOD_INFO[x.name.toLowerCase()]&&!customs.some(c=>c.name.toLowerCase()===x.name.toLowerCase())).map(x=>({name:x.name,group:'other'}));
@@ -678,22 +733,30 @@ function viewFoods(){
   const row=([n,e,tag])=>{ const st=stats.get(n.toLowerCase()), on=!!st, r=st&&st.reaction, slug=foodSlug(n);
     if(foodFilter==='todo'&&on) return ''; if(foodFilter==='react'&&!(r==='allergy'||r==='disliked')) return '';
     return `<div class="frow ${on?'on':''}"><button class="tick" data-tick-food="${esc(n)}" aria-label="Tried ${esc(n)}">${on?'✓':''}</button>
-      <span class="fe">${e}</span><div class="fn">${esc(n)}${tag?`<span class="tag">${esc(tag)}</span>`:''}${on?`<div>${st.count?st.count+'× · last '+ago(st.last):'tried '+fmtDate(st.first)}</div>`:''}</div>
+      <span class="fe">${e}</span><div class="fn">${esc(n)}${tag?`<span class="tag">${esc(tag)}</span>`:''}${IRON.has(n)?'<span class="tag iron">💪 Iron</span>':''}${foodNote(n,mo)?`<span class="fnote" style="display:block">${esc(foodNote(n,mo))}</span>`:''}${on?`<div>${st.count?st.count+'× · last '+ago(st.last):'tried '+fmtDate(st.first)}</div>`:''}</div>
       ${on?`<div class="rx">${Object.entries(REACT_ICON).map(([k,ic])=>`<button class="${r===k?'sel':''}" data-react-food="${esc(n)}" data-r="${k}" aria-label="${k}">${ic}</button>`).join('')}</div>`:''}</div>`; };
   const cards=groups.map(g=>{ if(g.k==='other'&&!g.items.length&&foodFilter!=='all') return '';
     const done=g.items.filter(([n])=>stats.has(n.toLowerCase())).length, rows=g.items.map(row).join('');
     if(foodFilter!=='all'&&!rows) return '';
     const open=openGroups.has(g.k)||foodFilter!=='all';
     return `<div class="card fgroup" style="--c:${g.c}"><button class="fghead" data-fgroup="${g.k}"><span>${g.e} ${g.name}</span><span class="cnt">${done}/${g.items.length} ${open?'▾':'▸'}</span></button>
-      ${open?`<div>${rows}${g.k==='other'?`<div class="addfood"><input type="text" id="newFood" placeholder="➕ Add a food…"><button class="btn sm" data-new-food>Add</button></div>`:''}</div>`:''}</div>`; }).join('');
+      ${open?`<div>${groupNote(g.k,mo)&&foodFilter==='all'?`<div class="gnote">${groupNote(g.k,mo)}</div>`:''}${rows}${g.k==='other'?`<div class="addfood"><input type="text" id="newFood" placeholder="➕ Add a food…"><button class="btn sm" data-new-food>Add</button></div>`:''}</div>`:''}</div>`; }).join('');
   const chips=[['all','All'],['todo','Not tried yet'],['react','😖⚠️ Reactions']].map(([k,l])=>`<button class="chip ${foodFilter===k?'on':''}" data-ffilter="${k}">${l}</button>`).join('');
   const ideas=foodIdeas(8);
-  return `<div class="card"><h3>🥣 Foods tried</h3><div style="display:flex;align-items:baseline;gap:8px"><b style="font-size:34px;font-weight:900;color:${CATS.feed.color}">${tried}</b><span class="muted" style="font-weight:700">of ${total} · aim for 100 before 1 🎂</span></div>
+  const now=Date.now(), keep=[...stats.values()].filter(x=>isAllergen(x.name)&&x.reaction!=='allergy').map(x=>({name:x.name,days:x.last?Math.floor((now-x.last)/864e5):null})).filter(k=>k.days==null||k.days>=7).sort((a,b)=>(b.days??999)-(a.days??999));
+  const hasRx=[...stats.values()].some(x=>x.reaction==='allergy');
+  return `<div class="card"><h3>🥣 Foods tried</h3><div style="display:flex;align-items:baseline;gap:8px"><b style="font-size:34px;font-weight:900;color:${CATS.feed.color}">${tried}</b><span class="muted" style="font-weight:700">of ${total}</span></div><div class="muted" style="font-size:12.5px;font-weight:600">Fun goal: 100 foods before he turns 1 🎂</div>${mo==null?`<p class="gnote">🎂 Add his birth date in ⚙️ Settings and the tips will match his age.</p>`:`<p class="gnote">${textureTip(mo)}</p>`}</div>
     <div class="progress"><i style="width:${Math.min(100,tried)}%"></i></div>
     <button class="btn primary" style="--c:${CATS.feed.color};width:100%;padding:13px;margin-top:8px" data-log-solids>+ Log a meal</button>
     ${ideas.length?`<div class="subhead">✨ Try next</div><div class="ideas">${ideas.map(f=>`<button data-try-food="${esc(f)}">${foodEmoji(f)} ${esc(f)}${isAllergen(f)?' ⚠️':''}</button>`).join('')}</div>`:''}
-    <p class="hint" style="text-align:left;margin-top:10px">Tick a food once he’s tried it, then tap how it went: 😋 liked · 😐 OK · 😖 not keen · ⚠️ reaction. Tagged foods are common allergens: offer one new one at a time.</p></div>
-    <div class="chips">${chips}</div>${cards}`;
+    <p class="hint" style="text-align:left;margin-top:10px">Tick a food once he’s tried it, then tap how it went: 😋 liked · 😐 OK · 😖 not keen · ⚠️ reaction. ⚠️ Tagged foods are common allergens: try one new allergen per meal, and give all of them before 12 months. 💪 marks iron-rich foods: offer one every day.</p></div>
+    ${keep.length?`<div class="card"><h3>🔁 Keep giving</h3><p class="hint" style="text-align:left">Once an allergen is in, keep it in his diet about twice a week. Stopping can raise the allergy risk.</p><div class="ideas">${keep.map(k=>`<button data-try-food="${esc(k.name)}">${foodEmoji(k.name)} ${esc(k.name)} <small class="muted">${k.days==null?'':k.days+'d'}</small></button>`).join('')}</div></div>`:''}
+    ${hasRx?`<div class="card alert"><h3>⚠️ If he has a reaction</h3><p class="hint" style="text-align:left">Stop that food and see your GP before giving it again. Call <b>000</b> for any of: trouble breathing or noisy breathing, swelling of the tongue or throat, persistent coughing or wheeze, or if he goes pale and floppy.</p></div>`:''}
+    <div class="chips">${chips}</div>${cards}
+    ${foodFilter==='all'?`<div class="card fgroup" style="--c:#64748b"><button class="fghead" data-fgroup="later"><span>🚫 Not yet${mo==null?' (under 1)':` (at ${ageLabel(mo)})`}</span><span class="cnt">${openGroups.has('later')?'▾':'▸'}</span></button>
+      ${openGroups.has('later')?`<div>${LATER.filter(l=>!(l[3]!=null&&mo!=null&&mo>=l[3])).map(([n,e,why])=>`<div class="frow later"><span class="fe">${e}</span><div class="fn">${esc(n)}<div>${esc(why)}</div></div></div>`).join('')}
+        ${LATER.filter(l=>l[3]!=null&&mo!=null&&mo>=l[3]).map(([n,e,,,ok])=>`<div class="frow later"><span class="fe">✅</span><div class="fn">${esc(n)}<div>${esc(ok)}</div></div></div>`).join('')}</div>`:''}</div>`:''}
+    <p class="hint" style="font-size:11.5px">Based on <a href="https://www.allergy.org.au/images/pc/ASCIA_PC_How_to_Introduce_Solid_Foods_FAQ_2024.pdf" target="_blank" rel="noopener">ASCIA</a>, the <a href="https://www.nhmrc.gov.au/about-us/publications/infant-feeding-guidelines-information-health-workers" target="_blank" rel="noopener">NHMRC infant feeding guidelines</a> and <a href="https://www.foodstandards.gov.au/consumer/chemicals/mercury" target="_blank" rel="noopener">FSANZ</a>. Not medical advice: check with your GP or child health nurse.</p>`;
 }
 
 /* ---------- sheet form builders ---------- */
