@@ -52,6 +52,7 @@ header{display:flex;align-items:center;gap:12px;padding:6px 2px 12px}
 .card h3{margin:0 0 10px;font-size:15px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
 .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:12px}
 .tile{position:relative;text-align:left;border:0;background:var(--card);box-shadow:var(--shadow);border-radius:18px;padding:12px 12px 12px 12px;cursor:pointer;display:flex;gap:10px;align-items:flex-start;min-height:76px;overflow:hidden}
+.grid .tile:last-child:nth-child(odd){grid-column:1/-1}
 .tile::before{content:"";position:absolute;inset:0 auto 0 0;width:5px;background:var(--c)}
 .tile .ic{width:38px;height:38px;border-radius:12px;background:color-mix(in srgb,var(--c) 16%,transparent);display:grid;place-items:center;font-size:20px;flex:none}
 .tile .tn{font-weight:800;font-size:15.5px}
@@ -189,7 +190,7 @@ const CATS = {
   feed:{label:'Feeding',icon:'🍼',color:'#f59e0b'},
   diaper:{label:'Nappy',icon:'🧷',color:'#14b8a6'},
   sleep:{label:'Sleep',icon:'🌙',color:'#6366f1'},
-  pump:{label:'Pumping',icon:'🥛',color:'#ec4899'},
+  pump:{label:'Pumping',icon:'🥛',color:'#ec4899',hidden:true},  // hidden: no longer used, kept so old entries still show
   health:{label:'Health',icon:'💊',color:'#ef4444'},
   activity:{label:'Activities',icon:'🛁',color:'#22c55e'},
   growth:{label:'Growth',icon:'📏',color:'#8b5cf6'},
@@ -445,21 +446,21 @@ function tileSub(type){
   if(type==='milestone'){const l=lastOf('milestone');return l?`<b>${esc(l.title)}</b><br>${fmtDate(l.t)}`:'Firsts to remember'}
 }
 function viewToday(){
-  const tiles=Object.entries(CATS).map(([k,c])=>`<button class="tile" data-add="${k}" style="--c:${c.color}"><span class="ic">${c.icon}</span><span><div class="tn">${c.label}</div><div class="tsub">${tileSub(k)}</div></span></button>`).join('');
-  const s=daySummary(startOfDay(Date.now()));
+  const tiles=Object.entries(CATS).filter(([k,c])=>!c.hidden).map(([k,c])=>`<button class="tile" data-add="${k}" style="--c:${c.color}"><span class="ic">${c.icon}</span><span><div class="tn">${c.label}</div><div class="tsub">${tileSub(k)}</div></span></button>`).join('');
+  const s=daySummary(startOfDay(Date.now())), lastFeed=lastOf('feed');
   const feedD=[s.nurseMs?fmtDur(s.nurseMs)+' nursing':'', s.bottles?U.vol(s.bottleMl)+' bottle':'', s.solids?s.solids+' solids':''].filter(Boolean).join(' · ')||'—';
   const sum=`<div class="card"><h3>Today so far</h3><div class="sum">
     <div class="stat" style="--c:${CATS.feed.color}"><div class="sl">🍼 Feeds</div><div class="sv">${s.feeds}</div><div class="sd">${feedD}</div></div>
     <div class="stat" style="--c:${CATS.sleep.color}"><div class="sl">🌙 Sleep</div><div class="sv">${fmtDur(s.sleepMs)}</div><div class="sd">${s.naps} ${s.naps===1?'sleep':'sleeps'}</div></div>
     <div class="stat" style="--c:${CATS.diaper.color}"><div class="sl">🧷 Nappies</div><div class="sv">${s.diapers}</div><div class="sd">${s.wet} wet · ${s.dirty} dirty</div></div>
-    <div class="stat" style="--c:${CATS.pump.color}"><div class="sl">🥛 Pumped</div><div class="sv">${U.vol(s.pumpMl)}</div><div class="sd">&nbsp;</div></div>
+    <div class="stat" style="--c:${CATS.feed.color}"><div class="sl">⏱️ Last feed</div><div class="sv">${lastFeed?ago(lastFeed.t).replace(' ago',''):'—'}</div><div class="sd">${lastFeed?'at '+fmtTime(lastFeed.t):'&nbsp;'}</div></div>
   </div></div>`;
   const recent=entries.slice(0,6);
   const rec=`<div class="card"><h3>Recent</h3>${recent.length?`<div class="list">${recent.map(e=>itemHTML(e, startOfDay(e.t)!==startOfDay(Date.now()))).join('')}</div>`:`<div class="empty">Nothing logged yet. Tap a tile above to add the first entry.</div>`}</div>`;
   return `<div class="grid">${tiles}</div>${sum}${rec}`;
 }
 function viewHistory(){
-  const chips=[['all','All'],...Object.entries(CATS).map(([k,c])=>[k,c.icon+' '+c.label])].map(([k,l])=>`<button class="chip ${histFilter===k?'on':''}" data-filter="${k}">${l}</button>`).join('');
+  const chips=[['all','All'],...Object.entries(CATS).filter(([k,c])=>!c.hidden).map(([k,c])=>[k,c.icon+' '+c.label])].map(([k,l])=>`<button class="chip ${histFilter===k?'on':''}" data-filter="${k}">${l}</button>`).join('');
   const list=entries.filter(e=>histFilter==='all'||e.type===histFilter);
   if(!list.length) return `<div class="chips">${chips}</div><div class="card"><div class="empty">No entries yet.</div></div>`;
   const groups=new Map();
@@ -497,8 +498,7 @@ function viewCharts(){
   `<div class="card">${barChart('🍼 Bottle volume ('+U.volUnit()+')',days,[{color:'#f59e0b',values:S.map(s=>s.bottleMl)}],vol)}</div>`+
   `<div class="card">${barChart('🤱 Nursing time',days,[{color:'#fb923c',values:S.map(s=>s.nurseMs)}],mins)}</div>`+
   `<div class="card">${barChart('🌙 Sleep (hours)',days,[{color:'#6366f1',values:S.map(s=>s.sleepMs)}],(v,ax)=>ax?Math.round(v/3600000):hrs(v))}</div>`+
-  `<div class="card">${barChart('🧷 Nappies',days,[{name:'Wet',color:'#14b8a6',values:S.map(s=>s.diapers-s.dirty)},{name:'Dirty',color:'#a16207',values:S.map(s=>s.dirty)}],cnt)}</div>`+
-  `<div class="card">${barChart('🥛 Pumped ('+U.volUnit()+')',days,[{color:'#ec4899',values:S.map(s=>s.pumpMl)}],vol)}</div>`;
+  `<div class="card">${barChart('🧷 Nappies',days,[{name:'Wet',color:'#14b8a6',values:S.map(s=>s.diapers-s.dirty)},{name:'Dirty',color:'#a16207',values:S.map(s=>s.dirty)}],cnt)}</div>`;
 }
 function lineChart(title, pts, fmt, color){
   if(pts.length===0) return `<div class="chart"><div class="cap"><b>${title}</b></div><div class="empty">No measurements yet</div></div>`;
