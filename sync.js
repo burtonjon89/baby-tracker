@@ -110,16 +110,20 @@ async function flush() {
   try {
     while (outbox.length) {
       const op = outbox[0];
+      // Send runs of saves together (big imports), deletes one at a time.
+      const batch = op.data === null ? [op] : [];
+      if (!batch.length) for (const o of outbox) { if (o.data === null || batch.length >= 500) break; batch.push(o); }
+      const now = new Date().toISOString();
       const { error } = op.data === null
         ? await sb.from(TABLE).delete().eq('path', op.path)
-        : await sb.from(TABLE).upsert({ path: op.path, data: op.data, updated_at: new Date().toISOString() });
+        : await sb.from(TABLE).upsert(batch.map(o => ({ path: o.path, data: o.data, updated_at: now })));
       if (error && isNetwork(error)) { retryTimer = setTimeout(flush, 15000); return; }
       if (error) {
         const denied = error.code === '42501' || error.code === 'PGRST301' || /permission|row-level security|JWT/i.test(error.message || '');
         onWriteError({ code: denied ? 'invalid_argument' : (error.code === '53100' ? 'quota_exceeded' : error.code) });
       }
       // A newer change to the same record may have replaced this one meanwhile.
-      if (outbox[0] === op) outbox.shift(); else outbox = outbox.filter(o => o !== op);
+      outbox = outbox.filter(o => !batch.includes(o));
       save(LS_OUT, outbox);
     }
   } catch (e) {
