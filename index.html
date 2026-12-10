@@ -176,6 +176,16 @@ textarea{resize:vertical}
 .gnote{font-size:12.5px;font-weight:600;color:var(--muted);background:var(--soft);border-radius:10px;padding:8px 10px;margin:6px 0}
 .alert{border-left:4px solid #ef4444}
 .frow.later .tick{visibility:hidden}
+.frow .fn.tap{cursor:pointer}
+.frow .fn .how{font-size:11px;font-weight:800;color:var(--accent);margin-left:4px;white-space:nowrap}
+.serve{display:grid;gap:10px}
+.spanel{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:10px 12px;display:grid;grid-template-columns:120px 1fr;gap:10px;align-items:center}
+.spanel.now{border-color:var(--c)}
+.spanel svg{width:120px;height:82px;display:block}
+.spanel b{font-size:15px;font-weight:900;display:block}
+.spanel .now-tag{display:inline-block;font-size:11px;font-weight:900;color:#fff;background:var(--c);border-radius:999px;padding:1px 8px;margin-left:6px;vertical-align:2px}
+.spanel p{margin:2px 0 0;font-size:13.5px;font-weight:600}
+[data-theme=dark] .spanel svg text{fill:#cbd5e1}
 .frow .rx{display:flex;gap:2px;flex:none}
 .frow .rx button{border:0;background:none;font-size:18px;padding:4px;border-radius:8px;cursor:pointer;opacity:.35;filter:grayscale(1)}
 .frow .rx button.sel{opacity:1;filter:none;background:var(--soft)}
@@ -232,6 +242,7 @@ textarea{resize:vertical}
 </div></div>
 <input type="file" id="importFile" accept=".json,application/json" hidden>
 
+<script src="serve.js"></script>
 <script>
 /* ---------- constants ---------- */
 const CATS = {
@@ -733,7 +744,7 @@ function viewFoods(){
   const row=([n,e,tag])=>{ const st=stats.get(n.toLowerCase()), on=!!st, r=st&&st.reaction, slug=foodSlug(n);
     if(foodFilter==='todo'&&on) return ''; if(foodFilter==='react'&&!(r==='allergy'||r==='disliked')) return '';
     return `<div class="frow ${on?'on':''}"><button class="tick" data-tick-food="${esc(n)}" aria-label="Tried ${esc(n)}">${on?'✓':''}</button>
-      <span class="fe">${e}</span><div class="fn">${esc(n)}${tag?`<span class="tag">${esc(tag)}</span>`:''}${IRON.has(n)?'<span class="tag iron">💪 Iron</span>':''}${foodNote(n,mo)?`<span class="fnote" style="display:block">${esc(foodNote(n,mo))}</span>`:''}${on?`<div>${st.count?st.count+'× · last '+ago(st.last):'tried '+fmtDate(st.first)}</div>`:''}</div>
+      <span class="fe">${e}</span><div class="fn ${FOOD_INFO[n.toLowerCase()]?'tap':''}" ${FOOD_INFO[n.toLowerCase()]?`data-serve="${esc(n)}"`:''}>${esc(n)}${FOOD_INFO[n.toLowerCase()]?'<span class="how">🔪 How to</span>':''}${tag?`<span class="tag">${esc(tag)}</span>`:''}${IRON.has(n)?'<span class="tag iron">💪 Iron</span>':''}${foodNote(n,mo)?`<span class="fnote" style="display:block">${esc(foodNote(n,mo))}</span>`:''}${on?`<div>${st.count?st.count+'× · last '+ago(st.last):'tried '+fmtDate(st.first)}</div>`:''}</div>
       ${on?`<div class="rx">${Object.entries(REACT_ICON).map(([k,ic])=>`<button class="${r===k?'sel':''}" data-react-food="${esc(n)}" data-r="${k}" aria-label="${k}">${ic}</button>`).join('')}</div>`:''}</div>`; };
   const cards=groups.map(g=>{ if(g.k==='other'&&!g.items.length&&foodFilter!=='all') return '';
     const done=g.items.filter(([n])=>stats.has(n.toLowerCase())).length, rows=g.items.map(row).join('');
@@ -858,6 +869,7 @@ function closeSheet(){$('#sheetWrap').classList.remove('open');sheetState=null;$
 function renderSheet(){
   const st=sheetState; if(!st) return;
   if(st.type==='settings') return renderSettings();
+  if(st.type==='serve') return renderServe();
   const c=CATS[st.type], e=st.entry||{};
   $('#sheet').innerHTML=`<form id="sheetForm" style="--c:${c.color}" autocomplete="off">
     <div class="sheet-head"><span class="sicon">${c.icon}</span><h2>${e.id?'Edit ':''}${c.label}</h2><button type="button" class="x" data-close>✕</button></div>
@@ -865,6 +877,24 @@ function renderSheet(){
     <div class="sheet-foot">${e.id?`<button type="button" class="btn danger" data-del>Delete</button>`:''}<button type="submit" class="btn primary">Save</button></div></form>`;
   updateTicks();
 }
+function renderServe(){
+  const n=sheetState.food, info=FOOD_INFO[n.toLowerCase()]||{}, g=FOOD_GROUPS.find(x=>x.k===info.group)||{}, c=Serve.colour(n,g.c), mo=babyMo();
+  const stg=Serve.stages(n,info.group); let cur=-1; if(mo!=null) stg.forEach(([a],i)=>{ if(mo>=a) cur=i; });
+  const st=foodStats().find(x=>x.name.toLowerCase()===n.toLowerCase());
+  $('#sheet').innerHTML=`<div style="--c:${g.c||'var(--accent)'}">
+    <div class="sheet-head"><span class="sicon">${info.emoji||'🍽️'}</span><h2>${esc(n)}</h2><button type="button" class="x" data-close>✕</button></div>
+    <div class="sheet-body">
+      <div style="margin-bottom:8px">${info.tag?`<span class="tag" style="margin:0 4px 0 0">⚠️ ${esc(info.tag)}</span>`:''}${IRON.has(n)?'<span class="tag iron" style="margin:0 4px 0 0">💪 Iron-rich</span>':''}${st?`<span class="tag" style="margin:0;background:var(--soft);color:var(--muted)">✓ Tried${st.count?' '+st.count+'×':''}</span>`:''}</div>
+      ${mo!=null&&mo<6?`<p class="gnote">🍼 He's under 6 months: solids usually start around 6 months, when he shows he's ready.</p>`:''}
+      <div class="subhead">🔪 How to serve</div>
+      <div class="serve">${stg.map(([a,shape,txt],i)=>`<div class="spanel ${i===cur?'now':''}">${Serve.svg(shape,c)}<div><b>${a} months +${i===cur?'<span class="now-tag">Now</span>':''}</b><p>${esc(txt)}</p></div></div>`).join('')}</div>
+      ${foodNote(n,mo)?`<p class="gnote" style="margin-top:10px">💡 ${esc(foodNote(n,mo))}</p>`:''}
+      ${info.tag?`<p class="gnote">⚠️ Common allergen: give it on its own as the only new allergen that meal, then keep it in his diet about twice a week.</p>`:''}
+      <p class="hint" style="font-size:11.5px;text-align:left">Always sit him up and stay with him while he eats. A rough guide only: go at his pace.</p>
+      <button type="button" class="btn primary" style="--c:${CATS.feed.color};width:100%;padding:13px;margin-top:6px" data-try-food="${esc(n)}">+ Log a meal with ${esc(n)}</button>
+    </div></div>`;
+}
+function openServe(n){ sheetState={type:'serve',food:n}; renderSheet(); $('#sheetWrap').classList.add('open'); }
 function renderSettings(){
   $('#sheet').innerHTML=`<form id="settingsForm" style="--c:var(--accent)" autocomplete="off">
     <div class="sheet-head"><span class="sicon" style="--c:var(--accent)">⚙️</span><h2>Baby &amp; settings</h2><button type="button" class="x" data-close>✕</button></div>
@@ -1008,7 +1038,7 @@ $('#importFile').addEventListener('change',ev=>{const f=ev.target.files[0];ev.ta
 
 /* ---------- events ---------- */
 document.addEventListener('click',ev=>{
-  const t=ev.target.closest('button, [data-close]'); if(!t) return;
+  const t=ev.target.closest('button, [data-close], [data-serve]'); if(!t) return;
   const d=t.dataset;
   if(d.close!==undefined){closeSheet();return}
   if(d.tab){tab=d.tab;document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.toggle('on',b===t));renderView();window.scrollTo(0,0);return}
@@ -1024,6 +1054,7 @@ document.addEventListener('click',ev=>{
   if(d.reactFood){if(!Store.ready()) return; const n=d.reactFood, slug=foodSlug(n), cur=foodMarks[slug]||{name:n,tried:true,date:Date.now()};
     Store.saveFood(slug,Object.assign({},cur,{reaction:cur.reaction===d.r?null:d.r})); return}
   if(d.newFood!==undefined){if(!Store.ready()) return; const n=$('#newFood').value.trim(); if(!n) return; Store.saveFood(foodSlug(n),{name:n,tried:true,date:Date.now(),reaction:null}); toast('🍽️ Added '+n); return}
+  if(d.serve){openServe(d.serve);return}
   if(d.tryFood){openSheet('feed',null,{sub:'solids',pre:[d.tryFood]});return}
   if(d.logSolids!==undefined){openSheet('feed',null,{sub:'solids'});return}
   if(d.addFood!==undefined){const inp=$('#sheetForm [name=s_other]');const n=inp.value.trim();if(!n) return;
