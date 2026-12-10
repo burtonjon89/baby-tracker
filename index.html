@@ -240,7 +240,7 @@ textarea{resize:vertical}
     <p class="hint" style="margin-top:14px">Forgot your password? Ask whoever set up the tracker to reset it in Supabase.</p>
   </form>
 </div></div>
-<input type="file" id="importFile" accept=".json,application/json" hidden>
+<input type="file" id="importFile" hidden>
 
 <script src="serve.js"></script>
 <script>
@@ -597,7 +597,7 @@ function renderView(){
 }
 function tileSub(type){
   if(type==='feed'){const l=lastOf('feed');if(!l) return 'No feeds yet';const ns=nextSide();const fs=l.sub==='solids'?entryFoods(l):[];const what=l.sub==='solids'?(fs.length?`${foodEmoji(fs[0])} ${fs[0]}${fs.length>1?' +'+(fs.length-1):''}`:'🥣 Solids'):describe(l).t.replace('Bottle · ','').replace('Breastfeed','Breast');return `<b>${ago(l.t)}</b><br>${esc(what)}${ns?` · next ${ns}`:''}`}
-  if(type==='sleep'){if(timers.sleep) return `<b>Asleep</b> <span data-tick="sleep"></span>`;const l=lastOf('sleep');return l?`Awake <b>${fmtDur(Date.now()-l.end)}</b><br>last nap ${fmtDur(l.end-l.t)}`:'No sleep logged'}
+  if(type==='sleep'){if(timers.sleep) return `<b>Asleep</b> <span data-tick="sleep"></span>`;const l=lastOf('sleep');return l&&Date.now()-l.end<86400000?`Awake <b>${fmtDur(Date.now()-l.end)}</b><br>last nap ${fmtDur(l.end-l.t)}`:l?`Last logged <b>${ago(l.end)}</b>`:'No sleep logged'}
   if(type==='diaper'){const l=lastOf('diaper');return l?`<b>${ago(l.t)}</b><br>${esc(DIAPER[l.kind]||'')}`:'No nappies yet'}
   if(type==='pump'){if(timers.pump) return `<b>Pumping</b> <span data-tick="pump"></span>`;const l=lastOf('pump');return l?`<b>${ago(l.t)}</b><br>${U.vol((l.left||0)+(l.right||0))}`:'No sessions yet'}
   if(type==='health'){const l=lastOf('health');return l?`<b>${ago(l.t)}</b><br>${esc(describe(l).t)}`:'Medicine, temp, vaccines'}
@@ -905,7 +905,7 @@ function renderSettings(){
       ${field('Look',seg('theme',{auto:'📱 Match phone',light:'☀️ Light',dark:'🌙 Dark'},themePref()))}
       ${field('Units',seg('units',{metric:'Metric (ml, kg, cm, °C)',imperial:'Imperial (oz, lb, in, °F)'},profile.units||'metric'))}
       ${field('Export',`<button type="button" class="btn ghost" data-export style="width:100%">Copy all entries as CSV</button><button type="button" class="btn ghost" data-backup style="width:100%;margin-top:8px">Download backup (JSON)</button>`)}
-      ${field('Import',`<button type="button" class="btn ghost" data-import style="width:100%">Restore from backup (JSON)</button>`)}
+      ${field('Import',`<button type="button" class="btn ghost" data-import style="width:100%">Restore backup or old app file (.json / .abt)</button>`)}
       <p class="hint">${mode==='db'?'Entries sync between everyone signed in.':'Entries are saved on this device only.'}</p>
       ${userEmail?`<p class="hint">Signed in as ${esc(userEmail)}</p><button type="button" class="btn ghost" data-signout style="width:100%">Sign out</button>`:''}
     </div>
@@ -1023,8 +1023,49 @@ function downloadBackup(){
   a.download='baby-tracker-'+dayKey(Date.now())+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 }
 const ENTRY_TYPES=new Set(Object.keys(CATS));
+/* ---------- import from the old app (.abt = zip holding baby.json) ---------- */
+async function unzipFirstJson(buf){
+  const v=new DataView(buf), u8=new Uint8Array(buf); let eocd=-1;
+  for(let i=buf.byteLength-22;i>=Math.max(0,buf.byteLength-66000);i--) if(v.getUint32(i,true)===0x06054b50){eocd=i;break}
+  if(eocd<0) throw new Error('not a zip');
+  let p=v.getUint32(eocd+16,true); const n=v.getUint16(eocd+10,true);
+  for(let k=0;k<n;k++){ const method=v.getUint16(p+10,true), csize=v.getUint32(p+20,true), nl=v.getUint16(p+28,true), xl=v.getUint16(p+30,true), cl=v.getUint16(p+32,true), off=v.getUint32(p+42,true);
+    const name=new TextDecoder().decode(u8.subarray(p+46,p+46+nl)); p+=46+nl+xl+cl;
+    if(!/\.json$/i.test(name)) continue;
+    const start=off+30+v.getUint16(off+26,true)+v.getUint16(off+28,true), raw=u8.subarray(start,start+csize);
+    if(method===0) return new TextDecoder().decode(raw);
+    const out=new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw')));
+    return await out.text(); }
+  throw new Error('no json in zip');
+}
+// "2026-12-10 7:16:19" in the phone's local time
+function abtTime(s){ const m=/^(\d{4})-(\d{1,2})-(\d{1,2})[ T](\d{1,2}):(\d{1,2})(?::(\d{1,2}))?/.exec(String(s||'')); return m?new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5],+(m[6]||0)).getTime():null; }
+function abtToBackup(d){
+  const out=[], recs=(d.records||[]).map(r=>Object.assign({},r,{t:abtTime(r.fromDate),te:abtTime(r.toDate)})).filter(r=>r.t).sort((a,b)=>a.t-b.t);
+  const id=(t,k)=>'abt-'+t.toString(36)+'-'+k, note=r=>String(r.details||'').trim();
+  let nurse=null; const flush=()=>{ if(nurse){out.push(nurse);nurse=null} };
+  for(const r of recs){
+    const side=r.subtype==='LEFT_BREAST'?'L':r.subtype==='RIGHT_BREAST'?'R':null;
+    if(r.type==='FEEDING'&&side){ const dur=r.te&&r.te>r.t?r.te-r.t:0;
+      // the old app logs each side separately: join sides that follow on within 5 minutes into one feed
+      if(nurse&&r.t-nurse.end<=5*60000){ nurse[side==='L'?'left':'right']+=dur; nurse.end=Math.max(nurse.end,r.t+dur); nurse.lastSide=side; if(note(r)) nurse.notes=[nurse.notes,note(r)].filter(Boolean).join(' · '); continue }
+      flush(); nurse={id:id(r.t,'n'),type:'feed',sub:'nursing',t:r.t,end:r.t+dur,left:side==='L'?dur:0,right:side==='R'?dur:0,lastSide:side,notes:note(r),created:r.t}; continue }
+    if(r.type==='FEEDING'&&r.subtype==='BOTTLE'){ let ml=+r.amount||0; if(r.unit==='OUNCES') ml*=29.5735;
+      out.push({id:id(r.t,'b'),type:'feed',sub:'bottle',milk:/BREAST/.test(r.category||'')?'breast':'formula',amount:Math.round(ml),t:r.t,notes:note(r),created:r.t}); continue }
+    if(r.type==='DIAPERING'){ const kind={PEE:'wet',POO:'dirty',PEEPOO:'mixed',DRY:'dry'}[r.subtype]; if(!kind) continue;
+      out.push({id:id(r.t,'d'),type:'diaper',kind,color:null,rash:false,t:r.t,notes:note(r),created:r.t}); continue }
+    if(r.type==='SLEEPING'&&r.te&&r.te>r.t){ out.push({id:id(r.t,'s'),type:'sleep',t:r.t,end:r.te,notes:note(r),created:r.t}); continue }
+    // meals (solids) are skipped: they get re-entered by hand with the food checklist
+  }
+  flush();
+  const profile={}; if(String(d.name||'').trim()) profile.name=String(d.name).trim(); if(/^\d{4}-\d{2}-\d{2}$/.test(d.birthday||'')) profile.birth=d.birthday;
+  return {entries:out,profile};
+}
 async function restoreBackup(file){
-  let data; try{data=JSON.parse(await file.text())}catch(e){toast('That file isn’t a backup from this app.');return}
+  let data; try{ const buf=await file.arrayBuffer(), u=new Uint8Array(buf);
+    if(u[0]===0x50&&u[1]===0x4b){ data=JSON.parse(await unzipFirstJson(buf)); if(Array.isArray(data.records)) data=abtToBackup(data); }
+    else data=JSON.parse(new TextDecoder().decode(buf));
+  }catch(e){toast('That file isn’t a backup this app can read.');return}
   const list=(Array.isArray(data)?data:data.entries||[]).filter(e=>e&&typeof e==='object'&&ENTRY_TYPES.has(e.type)&&typeof e.t==='number').map(e=>clean(Object.assign({},e,{id:String(e.id||uid())})));
   if(!list.length&&!data.profile){toast('No entries found in that file.');return}
   const have=new Set(entries.map(e=>e.id)); const fresh=list.filter(e=>!have.has(e.id));
