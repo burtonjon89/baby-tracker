@@ -112,6 +112,11 @@ textarea{resize:vertical}
 .seg span{display:block;text-align:center;border:1.5px solid var(--line);background:var(--card);border-radius:12px;padding:9px 10px;font-weight:700;font-size:14px;white-space:nowrap}
 .seg input:checked + span{border-color:var(--c,var(--accent));background:color-mix(in srgb,var(--c,var(--accent)) 14%,var(--card));color:var(--ink)}
 .seg.top span{font-size:15px;padding:11px 8px}
+.seg.mini{gap:5px}
+.seg.mini span{font-size:13px;padding:7px 6px;border-radius:10px}
+.texlist.multi .texrow{padding:8px 0;border-bottom:1px solid var(--line)}
+.texlist.multi .texrow:last-child{border-bottom:0}
+.texname{font-weight:800;font-size:14px;margin-bottom:5px}
 .stepper{display:flex;align-items:center;gap:6px}
 .stepper button{width:46px;height:46px;border-radius:12px;border:0;background:var(--soft);font-size:22px;font-weight:800;cursor:pointer;flex:none}
 .stepper input{text-align:center;font-weight:800;font-size:18px}
@@ -259,6 +264,12 @@ const DIAPER = {wet:'💧 Wet',dirty:'💩 Dirty',mixed:'💧💩 Mixed',dry:'Dr
 const POO_COL = {yellow:'🟡 Yellow',green:'🟢 Green',brown:'🟤 Brown',black:'⚫ Black',red:'🔴 Red',white:'⚪ Pale'};
 const MILK = {breast:'🤱 Breast milk',formula:'🍼 Formula'};
 const TEXTURE = {puree:'🥄 Purée',mash:'🥔 Mashed',lumpy:'🧩 Lumpy',finger:'✋ Finger food'};
+const TEX_SHORT = {puree:'purée',mash:'mashed',lumpy:'lumpy',finger:'finger food'};
+// How each food in a solids entry was prepared. Entries from before per-food prep only have one texture for the whole meal.
+const foodTexture = (e,n) => { const m=e.textures; if(m&&typeof m==='object'){ const k=Object.keys(m).find(x=>x.toLowerCase()===String(n).toLowerCase()); if(k&&TEXTURE[m[k]]) return m[k]; } return TEXTURE[e.texture]?e.texture:null; };
+function solidsPrep(e){ const fs=entryFoods(e), ts=fs.map(n=>foodTexture(e,n));
+  if(fs.length<2||ts.every(t=>t===ts[0])) return ts[0]?TEXTURE[ts[0]]:'';
+  return fs.map((n,i)=>ts[i]?n+' '+TEX_SHORT[ts[i]]:'').filter(Boolean).join(', '); }
 // Foods by group. Third value: allergen note (shown as a tag).
 const FOOD_GROUPS = [
   {k:'veg',name:'Vegetables',e:'🥕',c:'#16a34a',items:[['Asparagus','🌱'],['Beetroot','🟣'],['Bok choy','🥬'],['Broccoli','🥦'],['Brussels sprouts','🥬'],['Butternut squash','🎃'],['Cabbage','🥬'],['Capsicum','🫑'],['Carrot','🥕'],['Cauliflower','🥦'],['Celery','🌿'],['Corn','🌽'],['Cucumber','🥒'],['Eggplant','🍆'],['Green beans','🫛'],['Kale','🥬'],['Leek','🧅'],['Mushroom','🍄'],['Onion','🧅'],['Parsnip','🥕'],['Potato','🥔'],['Pumpkin','🎃'],['Silverbeet','🥬'],['Snow peas','🫛'],['Spinach','🥬'],['Swede','🟡'],['Sweet potato','🍠'],['Turnip','⚪'],['Zucchini','🥒']]},
@@ -508,7 +519,7 @@ function describe(e){
     case 'feed':
       if(e.sub==='nursing'){const tot=(e.left||0)+(e.right||0);return {t:'Breastfeed', d:`${fmtDur(tot)} · L ${fmtDur(e.left)} · R ${fmtDur(e.right)}${e.lastSide?' · ended '+e.lastSide:''}`}}
       if(e.sub==='bottle') return {t:'Bottle · '+(e.milk==='formula'?'Formula':'Breast milk'), d:e.amount!=null?'🍼 '+U.vol(e.amount):''};
-      {const fs=entryFoods(e);return {t:'Solids'+(fs.length?' · '+fs.map(n=>foodEmoji(n)+' '+n).join(', '):''), d:[e.texture?TEXTURE[e.texture]:'', e.grams?e.grams+' g':'', e.reaction?REACT[e.reaction]:''].filter(Boolean).join(' · ')};}
+      {const fs=entryFoods(e);return {t:'Solids'+(fs.length?' · '+fs.map(n=>foodEmoji(n)+' '+n).join(', '):''), d:[solidsPrep(e), e.grams?e.grams+' g':'', e.reaction?REACT[e.reaction]:''].filter(Boolean).join(' · ')};}
     case 'diaper': return {t:'Nappy · '+(DIAPER[e.kind]||''), d:[e.color?POO_COL[e.color]:'', e.rash?'Rash':''].filter(Boolean).join(' · ')};
     case 'sleep': return {t:'Sleep', d:`${fmtDur(e.end-e.t)} · ${fmtTime(e.t)} – ${fmtTime(e.end)}`};
     case 'pump': {const tot=(e.left||0)+(e.right||0);return {t:'Pumping · '+U.vol(tot), d:[`L ${U.vol(e.left||0)} · R ${U.vol(e.right||0)}`, e.dur?fmtDur(e.dur):''].filter(Boolean).join(' · ')}}
@@ -729,6 +740,22 @@ function foodPicker(selected, extra){
     <div class="addfood"><input type="text" name="s_other" placeholder="➕ Another food…" autocomplete="off"><button type="button" class="btn sm" data-add-food>Add</button></div>
     <p class="hint" style="text-align:left;font-weight:600">⚠️ marks common allergens: only one new allergen per meal.</p>`;
 }
+// Prep picker: one row per ticked food, so a meal can mix purée, mash and finger food.
+function defaultTexture(n,entry){
+  if(entry&&entry.sub==='solids'&&entryFoods(entry).some(x=>x.toLowerCase()===n.toLowerCase())){ const t=foodTexture(entry,n); if(t) return t; }
+  const k=n.toLowerCase(); let best=null;
+  for(const e of entries){ if(e.type!=='feed'||e.sub!=='solids'||(best&&e.t<=best.t)) continue; if(entryFoods(e).some(x=>x.toLowerCase()===k)&&foodTexture(e,n)) best=e; }
+  if(best) return foodTexture(best,n);
+  const last=lastOf('feed',x=>x.sub==='solids'); return (last&&foodTexture(last,entryFoods(last)[0]||''))||'puree';
+}
+function readTextures(f){ const m={}; f.querySelectorAll('[data-texfood]').forEach(r=>{ const c=r.querySelector('input:checked'); if(c) m[r.dataset.texfood.toLowerCase()]=c.value; }); return m; }
+function renderTexList(){
+  const f=$('#sheetForm'); const box=f&&f.querySelector('[data-texlist]'); if(!box) return;
+  const cur=readTextures(f), foods=[...f.querySelectorAll('input[name=s_foods]:checked')].map(x=>x.value);
+  box.classList.toggle('multi',foods.length>1);
+  if(!foods.length){ box.innerHTML='<p class="hint" style="text-align:left;margin:0">Tick a food above first.</p>'; return; }
+  box.innerHTML=foods.map((n,i)=>`<div class="texrow" data-texfood="${esc(n)}">${foods.length>1?`<div class="texname">${foodEmoji(n)} ${esc(n)}</div>`:''}${seg('stx_'+i,TEXTURE,cur[n.toLowerCase()]||defaultTexture(n,sheetState&&sheetState.entry),'mini')}</div>`).join('');
+}
 let foodFilter='all', openGroups=new Set();
 const groupNote=(k,mo)=>{ const v=GROUP_NOTE[k]; return typeof v==='function'?v(mo??0):v; };
 const GROUP_NOTE = {
@@ -800,9 +827,8 @@ const BUILD = {
     const bottle=`${field('Type',seg('b_milk',MILK,e.milk||lastBottle?.milk||'breast'))}
         ${field('Amount',num('b_amount',e.amount!=null?U.volOut(e.amount):(lastBottle?U.volOut(lastBottle.amount):''),U.volStep(),U.volUnit()))}
         ${timeField('b_t',e.t||Date.now())}`;
-    const lastSolid=lastOf('feed',x=>x.sub==='solids');
     const solids=`${field('Foods <span class="muted">(tap all he had)</span>',foodPicker(e.id?entryFoods(e):(st.pre||[]), st.extra||[]))}
-        ${field('Texture',seg('s_texture',TEXTURE,e.texture||lastSolid?.texture||'puree'))}
+        ${field('How it was prepared','<div class="texlist" data-texlist></div>')}
         ${field('Amount (optional)',num('s_grams',e.grams??'',5,'g'))}
         ${field('Reaction',seg('s_reaction',REACT,e.reaction||''))}
         ${timeField('s_t',e.t||Date.now())}`;
@@ -881,6 +907,7 @@ function renderSheet(){
     <div class="sheet-body">${BUILD[st.type](e,st)}${field('Notes',`<textarea name="notes" rows="2" placeholder="Optional">${esc(e.notes||'')}</textarea>`)}</div>
     <div class="sheet-foot">${e.id?`<button type="button" class="btn danger" data-del>Delete</button>`:''}<button type="submit" class="btn primary">Save</button></div></form>`;
   updateTicks();
+  renderTexList();
 }
 function renderServe(){
   const n=sheetState.food, info=FOOD_INFO[n.toLowerCase()]||{}, g=FOOD_GROUPS.find(x=>x.k===info.group)||{}, c=Serve.colour(n,g.c), mo=babyMo();
@@ -943,7 +970,9 @@ function onSubmit(f){
         const foods=[...f.querySelectorAll('input[name=s_foods]:checked')].map(x=>x.value);
         const typed=val(f,'s_other').trim(); if(typed&&!foods.some(x=>x.toLowerCase()===typed.toLowerCase())) foods.push(typed);
         if(!foods.length){toast('🥣 Pick at least one food');return}
-        out=base(st,f,{sub:'solids',foods,food:foods.join(', '),texture:val(f,'s_texture')||null,grams:numOrNull(val(f,'s_grams')),reaction:val(f,'s_reaction')||null,t:fromLocalInput(val(f,'s_t'))});
+        const cur=readTextures(f), textures={}; for(const n of foods) textures[n]=cur[n.toLowerCase()]||defaultTexture(n,st.entry);
+        const tset=[...new Set(Object.values(textures))];
+        out=base(st,f,{sub:'solids',foods,food:foods.join(', '),textures,texture:tset.length===1?tset[0]:textures[foods[0]],grams:numOrNull(val(f,'s_grams')),reaction:val(f,'s_reaction')||null,t:fromLocalInput(val(f,'s_t'))});
       }
       break;
     case 'diaper':
@@ -1105,7 +1134,7 @@ document.addEventListener('click',ev=>{
   if(d.logSolids!==undefined){openSheet('feed',null,{sub:'solids'});return}
   if(d.addFood!==undefined){const inp=$('#sheetForm [name=s_other]');const n=inp.value.trim();if(!n) return;
     const box=$('#sheetForm .foodpick.mine')||$('#sheetForm .foodpick');const ex=[...box.querySelectorAll('input')].find(x=>x.value.toLowerCase()===n.toLowerCase());
-    if(ex){ex.checked=true}else{box.insertAdjacentHTML('afterbegin',foodChip(n,true))} inp.value='';return}
+    if(ex){ex.checked=true}else{box.insertAdjacentHTML('afterbegin',foodChip(n,true))} inp.value='';renderTexList();return}
   if(d.moreFoods!==undefined){$('#sheetForm .foodpick.rest').hidden=false;t.remove();return}
   if(d.edit){const e=entries.find(x=>x.id===d.edit);if(e) openSheet(e.type,e);return}
   if(d.filter){histFilter=d.filter;renderView();return}
@@ -1128,6 +1157,7 @@ document.addEventListener('change',ev=>{
   const t=ev.target;
   if(t.name==='_sub'&&sheetState){sheetState.sub=t.value;document.querySelectorAll('#sheetForm .panel').forEach(p=>p.hidden=p.dataset.panel!==t.value);updateTicks()}
   if(t.name==='range'){chartRange=+t.value;renderView()}
+  if(t.name==='s_foods') renderTexList();
 });
 document.addEventListener('submit',ev=>{
   ev.preventDefault();
