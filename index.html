@@ -180,6 +180,15 @@ textarea{resize:vertical}
 [data-theme=dark] .tag.iron{background:#3a1c1c;color:#fca5a5}
 .gnote{font-size:12.5px;font-weight:600;color:var(--muted);background:var(--soft);border-radius:10px;padding:8px 10px;margin:6px 0}
 .alert{border-left:4px solid #ef4444}
+.alrow{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+.alrow .fe{font-size:22px}.alrow .fn{flex:1;font-weight:800}.alrow .fn div{font-size:12.5px;color:var(--muted);font-weight:600}
+.alpill{border:0;border-radius:999px;padding:6px 10px;font-weight:800;font-size:12.5px;white-space:nowrap;background:var(--soft);color:var(--muted);font-family:inherit}
+button.alpill{cursor:pointer}
+.alrow.ok .alpill{background:#dcfce7;color:#166534}.alrow.due .alpill{background:#fef3c7;color:#92400e}.alrow.overdue .alpill,.alrow.rx .alpill{background:#fee2e2;color:#b91c1c}
+.alrow.rx .fn div{color:#b91c1c}
+:root[data-theme=dark] .alrow.ok .alpill{background:#14532d;color:#bbf7d0}:root[data-theme=dark] .alrow.due .alpill{background:#78350f;color:#fde68a}:root[data-theme=dark] .alrow.overdue .alpill,:root[data-theme=dark] .alrow.rx .alpill{background:#7f1d1d;color:#fecaca}:root[data-theme=dark] .alrow.rx .fn div{color:#fca5a5}
+.alwarn{border-left:4px solid #f59e0b}.alcount{background:#f59e0b;color:#fff;border-radius:999px;padding:1px 8px;font-size:12px;margin-left:4px;letter-spacing:0}
+.alnudge{display:block;width:100%;text-align:left;border:0;border-left:4px solid #f59e0b;font:inherit;font-size:14px;color:var(--ink);cursor:pointer}
 .frow.later .tick{visibility:hidden}
 .frow .fn.tap{cursor:pointer}
 .frow .fn .how{font-size:11px;font-weight:800;color:var(--accent);margin-left:4px;white-space:nowrap}
@@ -633,7 +642,9 @@ function viewToday(){
   </div></div>`;
   const recent=entries.slice(0,6);
   const rec=`<div class="card"><h3>🕒 Recent</h3>${recent.length?`<div class="list">${recent.map(e=>itemHTML(e, startOfDay(e.t)!==startOfDay(Date.now()))).join('')}</div>`:`<div class="empty">👶 Nothing logged yet. Tap a tile above to add the first entry.</div>`}</div>`;
-  return `<div class="grid">${tiles}</div>${sum}${rec}`;
+  const late=allergenStatus().filter(a=>a.state==='overdue'||a.state==='due');
+  const nudge=late.length?`<button class="card alnudge" data-tab="foods"><b>🔁 Allergens to give soon:</b> ${late.slice(0,5).map(a=>a.emoji+' '+esc(a.name)).join(', ')}${late.length>5?' +'+(late.length-5):''} <span class="muted">· Foods ›</span></button>`:'';
+  return `<div class="grid">${tiles}</div>${nudge}${sum}${rec}`;
 }
 function viewHistory(){
   const chips=[['all','All'],...Object.entries(CATS).filter(([k,c])=>!c.hidden).map(([k,c])=>[k,c.icon+' '+c.label])].map(([k,l])=>`<button class="chip ${histFilter===k?'on':''}" data-filter="${k}">${l}</button>`).join('');
@@ -725,6 +736,37 @@ function foodStats(){
   for(const s of m.values()){ const f=foodMarks[foodSlug(s.name)]; if(f&&f.reaction) s.reaction=f.reaction; }
   return [...m.values()].sort((a,b)=>b.last-a.last);
 }
+// Keep allergens in his diet. ASCIA: once a common allergen is in, keep giving it regularly (twice weekly);
+// if he reacts, stop that food and see a doctor. Grouped by allergen, so tofu counts for edamame.
+const AL_DUE=4, AL_OVERDUE=7;   // twice a week ≈ every 3–4 days
+const AL_INFO={'Egg':'🥚','Peanut':'🥜',"Cow's milk":'🥛','Soy':'🫛','Sesame':'🫘','Wheat':'🍞','Fish':'🐟','Shellfish':'🦐'};
+function allergenKeys(n){ const i=FOOD_INFO[String(n).toLowerCase()]; if(!i||!i.tag) return [];
+  const t=i.tag.toLowerCase(), out=[];
+  if(t.startsWith('tree nut')){ if(i.name!=='Mixed nut butter') out.push(i.name.replace(/ (butter|meal|\(ground\))$/,'')); return out; }
+  if(t.includes('wheat')) out.push('Wheat'); if(t.includes('shellfish')) out.push('Shellfish'); else if(t.includes('fish')) out.push('Fish');
+  if(t.includes('soy')) out.push('Soy'); if(t.includes('sesame')) out.push('Sesame'); if(t.includes('peanut')) out.push('Peanut');
+  if(t.includes('egg')) out.push('Egg'); if(t==='milk'||t.includes("cow's milk")) out.push("Cow's milk");
+  return out; }
+function allergenStatus(){ const m=new Map(), today=startOfDay(Date.now());
+  for(const s of foodStats()) for(const k of allergenKeys(s.name)){ let a=m.get(k);
+    if(!a){a={name:k,emoji:AL_INFO[k]||'🌰',last:0,food:'',foods:[],rx:false,rxFoods:[]};m.set(k,a)}
+    a.foods.push(s.name); if(s.reaction==='allergy'){a.rx=true;a.rxFoods.push(s.name)}
+    if(s.last>a.last){a.last=s.last;a.food=s.name} }
+  for(const a of m.values()){ a.days=a.last?Math.round((today-startOfDay(a.last))/864e5):null;
+    a.state=a.rx?'rx':a.days==null||a.days>=AL_OVERDUE?'overdue':a.days>=AL_DUE?'due':'ok'; }
+  const rank={rx:0,overdue:1,due:2,ok:3};
+  return [...m.values()].sort((a,b)=>rank[a.state]-rank[b.state]||(b.days??999)-(a.days??999)||a.name.localeCompare(b.name)); }
+function allergenCard(al){ if(!al.length) return '';
+  const late=al.filter(a=>a.state==='overdue'||a.state==='due').length;
+  const when=a=>a.days==null?'date not logged':a.days===0?'today':a.days===1?'yesterday':a.days+' days ago';
+  const pill={overdue:'Overdue',due:'Due',ok:'✓ On track',rx:'See doctor'};
+  const row=a=>a.state==='rx'
+    ?`<div class="alrow rx"><span class="fe">${a.emoji}</span><div class="fn">${esc(a.name)}<div>⚠️ Reaction logged (${esc(a.rxFoods.join(', '))}). Don’t give it again until you’ve seen your GP.</div></div><span class="alpill">${pill.rx}</span></div>`
+    :`<div class="alrow ${a.state}"><span class="fe">${a.emoji}</span><div class="fn">${esc(a.name)}<div>Last given ${when(a)}${a.food&&a.food!==a.name?' · '+esc(a.food):''}</div></div>${a.state==='ok'?`<span class="alpill">${pill.ok}</span>`:`<button class="alpill" data-try-food="${esc(a.food)}">${pill[a.state]} · Log</button>`}</div>`;
+  return `<div class="card${late?' alwarn':''}"><h3>🔁 Keep allergens going${late?` <span class="alcount">${late}</span>`:''}</h3>
+    <p class="hint" style="text-align:left">Once an allergen is in his diet, keep giving it about <b>twice a week</b>: stopping can let an allergy develop. Flagged <b>Due</b> after ${AL_DUE} days and <b>Overdue</b> after ${AL_OVERDUE}.</p>
+    ${al.map(row).join('')}
+    <p class="hint" style="text-align:left;font-size:11.5px;margin-top:8px">Source: <a href="https://www.allergy.org.au/images/pc/ASCIA_PC_How_to_Introduce_Solid_Foods_FAQ_2024.pdf" target="_blank" rel="noopener">ASCIA, How to introduce solid foods (2024)</a>: “continue to give the food to your baby regularly (twice weekly)”, and if he has a reaction, stop that food and seek medical advice.</p></div>`; }
 function foodIdeas(n){ const tried=new Set(foodStats().map(s=>s.name.toLowerCase())); return FOODS.filter(([f])=>!tried.has(f.toLowerCase())).slice(0,n).map(([f])=>f); }
 function foodChip(n,checked){ return `<label><input type="checkbox" name="s_foods" value="${esc(n)}" ${checked?'checked':''}><span>${foodEmoji(n)} ${esc(n)}${isAllergen(n)?'<small>⚠️</small>':''}</span></label>`; }
 function foodPicker(selected, extra){
@@ -786,14 +828,13 @@ function viewFoods(){
       ${open?`<div>${groupNote(g.k,mo)&&foodFilter==='all'?`<div class="gnote">${groupNote(g.k,mo)}</div>`:''}${rows}${g.k==='other'?`<div class="addfood"><input type="text" id="newFood" placeholder="➕ Add a food…"><button class="btn sm" data-new-food>Add</button></div>`:''}</div>`:''}</div>`; }).join('');
   const chips=[['all','All'],['todo','Not tried yet'],['react','😖⚠️ Reactions']].map(([k,l])=>`<button class="chip ${foodFilter===k?'on':''}" data-ffilter="${k}">${l}</button>`).join('');
   const ideas=foodIdeas(8);
-  const now=Date.now(), keep=[...stats.values()].filter(x=>isAllergen(x.name)&&x.reaction!=='allergy').map(x=>({name:x.name,days:x.last?Math.floor((now-x.last)/864e5):null})).filter(k=>k.days==null||k.days>=7).sort((a,b)=>(b.days??999)-(a.days??999));
-  const hasRx=[...stats.values()].some(x=>x.reaction==='allergy');
+  const al=allergenStatus(), hasRx=[...stats.values()].some(x=>x.reaction==='allergy');
   return `<div class="card"><h3>🥣 Foods tried</h3><div style="display:flex;align-items:baseline;gap:8px"><b style="font-size:34px;font-weight:900;color:${CATS.feed.color}">${tried}</b><span class="muted" style="font-weight:700">of ${total}</span></div><div class="muted" style="font-size:12.5px;font-weight:600">Fun goal: 100 foods before he turns 1 🎂</div>${mo==null?`<p class="gnote">🎂 Add his birth date in ⚙️ Settings and the tips will match his age.</p>`:`<p class="gnote">${textureTip(mo)}</p>`}</div>
     <div class="progress"><i style="width:${Math.min(100,tried)}%"></i></div>
     <button class="btn primary" style="--c:${CATS.feed.color};width:100%;padding:13px;margin-top:8px" data-log-solids>+ Log a meal</button>
     ${ideas.length?`<div class="subhead">✨ Try next</div><div class="ideas">${ideas.map(f=>`<button data-try-food="${esc(f)}">${foodEmoji(f)} ${esc(f)}${isAllergen(f)?' ⚠️':''}</button>`).join('')}</div>`:''}
     <p class="hint" style="text-align:left;margin-top:10px">Tick a food once he’s tried it, then tap how it went: 😋 liked · 😐 OK · 😖 not keen · ⚠️ reaction. ⚠️ Tagged foods are common allergens: try one new allergen per meal, and give all of them before 12 months. 💪 marks iron-rich foods: offer one every day.</p></div>
-    ${keep.length?`<div class="card"><h3>🔁 Keep giving</h3><p class="hint" style="text-align:left">Once an allergen is in, keep it in his diet about twice a week. Stopping can raise the allergy risk.</p><div class="ideas">${keep.map(k=>`<button data-try-food="${esc(k.name)}">${foodEmoji(k.name)} ${esc(k.name)} <small class="muted">${k.days==null?'':k.days+'d'}</small></button>`).join('')}</div></div>`:''}
+    ${allergenCard(al)}
     ${hasRx?`<div class="card alert"><h3>⚠️ If he has a reaction</h3><p class="hint" style="text-align:left">Stop that food and see your GP before giving it again. Call <b>000</b> for any of: trouble breathing or noisy breathing, swelling of the tongue or throat, persistent coughing or wheeze, or if he goes pale and floppy.</p></div>`:''}
     <div class="chips">${chips}</div>${cards}
     ${foodFilter==='all'?`<div class="card fgroup" style="--c:#64748b"><button class="fghead" data-fgroup="later"><span>🚫 Not yet${mo==null?' (under 1)':` (at ${ageLabel(mo)})`}</span><span class="cnt">${openGroups.has('later')?'▾':'▸'}</span></button>
@@ -1116,7 +1157,7 @@ document.addEventListener('click',ev=>{
   const t=ev.target.closest('button, [data-close], [data-serve]'); if(!t) return;
   const d=t.dataset;
   if(d.close!==undefined){closeSheet();return}
-  if(d.tab){tab=d.tab;document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.toggle('on',b===t));renderView();window.scrollTo(0,0);return}
+  if(d.tab){tab=d.tab;document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===d.tab));renderView();window.scrollTo(0,0);return}
   if(d.add){openSheet(d.add);return}
   if(d.ms){openSheet('milestone',null,{msKey:d.ms});return}
   if(d.fgroup){openGroups.has(d.fgroup)?openGroups.delete(d.fgroup):openGroups.add(d.fgroup);renderView();return}
