@@ -1,7 +1,7 @@
 // Offline support: keeps the app's own files on the phone.
 // Supabase traffic is left alone: sync.js keeps its own offline copy of the data.
-const CACHE = 'baby-tracker-v18';
-const SHELL = ['./', 'index.html', 'serve.js', 'sync.js', 'config.js', 'vendor/supabase-2.120.0.js', 'manifest.webmanifest',
+const CACHE = 'baby-tracker-v20';
+const SHELL = ['./', 'index.html', 'serve.js', 'sync.js', 'config.js', 'vendor/supabase-2.120.0.js', 'vendor/fonts/dm-sans-latin.woff2', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
@@ -15,10 +15,9 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  const fonts = url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com';
-  if (url.origin !== location.origin && !fonts) return;
-  // The SDK file and fonts never change at a given URL: serve them from the cache first.
-  if (fonts || url.pathname.includes('/vendor/')) {
+  if (url.origin !== location.origin) return;
+  // Vendored files (SDK, fonts) never change at a given URL: serve them from the cache first.
+  if (url.pathname.includes('/vendor/')) {
     e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(res => {
       if (res.ok || res.type === 'opaque') { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
       return res;
