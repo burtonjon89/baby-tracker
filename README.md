@@ -38,3 +38,11 @@ alter publication supabase_realtime add table public.tracker_docs;
 
 Free Supabase projects pause after about a week with no activity; restore from the dashboard if that happens.
 Settings → "Download backup (JSON)" saves everything; "Restore from backup" loads it back.
+
+## Update notices
+`updates.js` shows an "updated, Reload" bar when a newer `version.json` is live, a What's new card once after an update,
+and lets each phone turn on "Baby Tracker updated" notifications (⚙️ Settings → Updates). For each release bump
+`v` and the notes in `version.json`, `data-v` on the `updates.js` script tag in `index.html`, and `CACHE` in `sw.js`
+(keep all three the same number). After merge, the **Announce update** Action waits for Pages and calls the
+`app-updates` Supabase function (source in burtonjon89/shopping-list `supabase/functions/app-updates`), which sends each version once.
+The notification only says the app was updated; it never carries baby data.
