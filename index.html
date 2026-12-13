@@ -384,6 +384,7 @@ function msFor(e){ const t=String(e.title||'').toLowerCase(); return MS_LIST.fin
 let entries = [];
 let profile = {name:'Baby', birth:'', units:'metric'};
 let timers = {};
+let timersLoaded = false, pendingWake = null;   // "Woke up" tapped on the lock-screen notification
 let mode = 'loading';  // 'db' | 'local' | 'loading'
 let db = null;
 let readOnly = false;
@@ -497,6 +498,7 @@ function sortEntries(){entries.sort((a,b)=>b.t-a.t)}
 function startLocal(){
   mode='local';
   entries=lsGet('bt_entries',[]); profile=Object.assign(profile, lsGet('bt_profile',{})); timers=lsGet('bt_timers',{}); foodMarks=lsGet('bt_foods',{});
+  timersLoaded=true;
   sortEntries();
   notice(Sync===false?'Sync isn’t set up yet: entries are saved on this device only.':'Saving on this device only.');
   renderAll();
@@ -514,7 +516,7 @@ function startDb(d){
   }, fail));
   unsubs.push(db.doc('meta/profile').onSnapshot(s=>{ if(s.exists) profile=Object.assign({name:'Baby',birth:'',units:'metric'}, s.data()); renderAll(true) }, ()=>{}));
   unsubs.push(db.collection('foods').onSnapshot(s=>{ const m={}; s.docs.forEach(d=>m[d.id]=d.data()); foodMarks=m; if(tab==='foods') renderView(); }, ()=>{}));
-  unsubs.push(db.doc('meta/timers').onSnapshot(s=>{ timers = s.exists ? clean(s.data()) : {}; renderTimers(); updateTicks(); if(tab==='today') renderView(); }, ()=>{}));
+  unsubs.push(db.doc('meta/timers').onSnapshot(s=>{ timers = s.exists ? clean(s.data()) : {}; renderTimers(); updateTicks(); if(tab==='today') renderView(); timersLoaded=true; window.SleepNotify&&SleepNotify.sync(timers.sleep); tryWake(); }, ()=>{}));
 }
 function stopDb(){
   unsubs.forEach(u=>{try{u()}catch(e){}}); unsubs=[];
@@ -942,6 +944,7 @@ function renderSheet(){
   const st=sheetState; if(!st) return;
   if(st.type==='settings') return renderSettings();
   if(st.type==='serve') return renderServe();
+  if(st.type==='sleeppush') return;   // its own panel, drawn by sleepPushPanel()
   const c=CATS[st.type], e=st.entry||{};
   $('#sheet').innerHTML=`<form id="sheetForm" style="--c:${c.color}" autocomplete="off">
     <div class="sheet-head"><span class="sicon">${c.icon}</span><h2>${e.id?'Edit ':''}${c.label}</h2><button type="button" class="x" data-close>✕</button></div>
@@ -978,6 +981,7 @@ function renderSettings(){
       ${field('Look',seg('theme',{auto:'📱 Match phone',light:'☀️ Light',dark:'🌙 Dark'},themePref()))}
       ${field('Units',seg('units',{metric:'Metric (ml, kg, cm, °C)',imperial:'Imperial (oz, lb, in, °F)'},profile.units||'metric'))}
       ${field('Export',`<button type="button" class="btn ghost" data-export style="width:100%">Copy all entries as CSV</button><button type="button" class="btn ghost" data-backup style="width:100%;margin-top:8px">Download backup (JSON)</button>`)}
+      ${field('Lock screen',`<button type="button" class="btn ghost" data-sleeppush style="width:100%">😴 Show the sleep timer on this phone’s lock screen</button>`)}
       ${field('Updates',`<button type="button" class="btn ghost" data-updates style="width:100%">🔔 Tell me when the app is updated</button>`)}
       ${field('Import',`<button type="button" class="btn ghost" data-import style="width:100%">Restore backup or old app file (.json / .abt)</button>`)}
       <p class="hint">${mode==='db'?'Entries sync between everyone signed in.':'Entries are saved on this device only.'}</p>
@@ -1075,16 +1079,48 @@ function startTimer(kind, f){
   if(kind==='activity') t.activity={start:Date.now(),kind:val(f,'a_kind')||'other'};
   else t[kind]={start:Date.now()};
   timers=t; Store.saveTimers(); closeSheet(); renderView();
+  if(kind==='sleep'&&window.SleepNotify) SleepNotify.asleep(t.sleep.start);
   toast(kind==='sleep'?'Sleep timer started':kind==='pump'?'Pump timer started':'Timer started');
 }
 function stopTimer(kind){
   if(!Store.ready()) return;
   const tm=timers[kind]; if(!tm) return; const now=Date.now();
   const t=Object.assign({},timers); delete t[kind]; timers=t; Store.saveTimers();
+  if(kind==='sleep'&&window.SleepNotify) SleepNotify.awake(tm.start, now);
   if(kind==='sleep'){ if(now-tm.start<60000){toast('Sleep under a minute: not saved');renderView();return} const e={id:uid(),type:'sleep',t:tm.start,end:now,notes:'',created:now}; Store.saveEntry(e); toast('Logged sleep · '+fmtDur(now-tm.start)); }
   else if(kind==='activity'){ const e={id:uid(),type:'activity',kind:tm.kind||'other',t:tm.start,dur:now-tm.start,notes:'',created:now}; Store.saveEntry(e); toast('Logged '+describe(e).t.toLowerCase()+' · '+fmtDur(now-tm.start)); }
   else if(kind==='pump'){ renderView(); openSheet('pump',null,{pending:{t:tm.start,dur:now-tm.start}}); toast('Now enter how much you pumped'); }
 }
+/* ---------- lock-screen sleep notification (sleep-notify.js) ---------- */
+function tryWake(){
+  if(pendingWake==null||!timersLoaded||!Store.ready()) return;
+  const s=pendingWake; pendingWake=null;
+  if(timers.sleep&&Math.abs(timers.sleep.start-s)<1000) stopTimer('sleep');
+  else if(!timers.sleep) toast('That sleep is already logged');
+}
+async function sleepPushPanel(){
+  const st=mode!=='db'?'signin':await SleepNotify.state();
+  const txt={
+    signin:'Sign in to sync first: the notification goes to every phone signed in to the tracker.',
+    unsupported:'This browser can’t show notifications. Open the tracker in Chrome, installed to the home screen.',
+    blocked:'Notifications are blocked for the tracker. Allow them in the phone’s settings (Apps → Chrome or Baby Tracker → Notifications), then come back here.',
+    off:'While he’s asleep, show “😴 '+esc(profile.name||'Baby')+' is asleep · since 7:42 pm” on this phone’s lock screen, with a ☀️ Woke up button. Works whichever phone starts the timer. Turn it on on each phone.',
+    on:'On for this phone. Sleep timers started on any phone show here, and waking up replaces it with how long he slept.'}[st];
+  $('#sheet').innerHTML=`<div style="--c:${CATS.sleep.color}"><div class="sheet-head"><span class="sicon" style="--c:${CATS.sleep.color}">😴</span><h2>Lock screen</h2><button type="button" class="x" data-close>✕</button></div>
+    <div class="sheet-body"><p>${txt}</p>${st==='on'||st==='off'?`<p class="hint" style="text-align:left">The notification shows how long ago he fell asleep (5m, 1h…). Phones can’t show a ticking clock for web apps, so open the app for the exact time.</p>`:''}
+    ${st==='off'?`<button type="button" class="btn primary" style="width:100%;--c:${CATS.sleep.color}" data-sleeppush-on>Turn on for this phone</button>`:st==='on'?`<button type="button" class="btn ghost" style="width:100%" data-sleeppush-off>Turn off for this phone</button>`:''}</div></div>`;
+  sheetState={type:'sleeppush'}; $('#sheetWrap').classList.add('open');
+}
+document.addEventListener('click',async ev=>{
+  const b=ev.target.closest('[data-sleeppush-on],[data-sleeppush-off]'); if(!b) return;
+  b.disabled=true;
+  try{
+    if(b.hasAttribute('data-sleeppush-on')){ if(!await SleepNotify.on()){toast('Notifications are blocked for this app');return} toast('😴 Sleep timer will show on this lock screen'); if(timers.sleep) SleepNotify.asleep(timers.sleep.start); }
+    else { await SleepNotify.off(); toast('Lock screen sleep timer off'); }
+    closeSheet();
+  }catch(e){ console.error(e); toast('Couldn’t change it. Try again when online.'); }
+  finally{ b.disabled=false; }
+});
 function exportCSV(){
   const cols=['date','time','type','sub','details','notes'];
   const rows=entries.slice().reverse().map(e=>{const d=describe(e);return [dayKey(e.t),fmtTime(e.t),CATS[e.type]?.label||e.type,e.sub||e.kind||'',d.t+(d.d?' — '+d.d:''),e.notes||'']});
@@ -1192,6 +1228,7 @@ document.addEventListener('click',ev=>{
   if(d.export!==undefined){exportCSV();return}
   if(d.backup!==undefined){downloadBackup();return}
   if(d.import!==undefined){if(!Store.ready()) return; $('#importFile').click();return}
+  if(d.sleeppush!==undefined){closeSheet();sleepPushPanel();return}
   if(d.updates!==undefined){closeSheet();window.AppUpdates&&AppUpdates.panel();return}
   if(d.signout!==undefined){closeSheet();stopDb();Sync.logOut();return}
 });
@@ -1243,6 +1280,7 @@ renderAll();
   try{ const S=await import('./sync.js'); Sync=S.configured()?S:false; }catch(e){ console.error('Sync failed to load',e); Sync=false; }
   if(!Sync){ startLocal(); return; }
   Sync.init(handleWriteError);
+  SleepNotify.init({token:()=>Sync.token(), name:()=>profile.name||'Baby', onWake:s=>{pendingWake=s;tryWake()}});
   Sync.onUser(u=>{
     if(u){ userEmail=u.email||''; $('#login').classList.remove('show'); if(mode!=='db'){ startDb(Sync.db); moveLocalEntries(); } }
     else { userEmail=''; if(mode==='db') stopDb(); $('#login').classList.add('show'); }
@@ -1250,7 +1288,9 @@ renderAll();
 })();
 if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
+<script src="sleep-note.js"></script>
+<script src="sleep-notify.js"></script>
 <!-- Update notices: bump data-v with version.json and CACHE in sw.js for each release. -->
-<script src="updates.js" data-app="baby" data-name="Baby Tracker" data-v="22"></script>
+<script src="updates.js" data-app="baby" data-name="Baby Tracker" data-v="23" data-keep-sub="bt-sleep-push"></script>
 </body>
 </html>

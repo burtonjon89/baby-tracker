@@ -1,7 +1,7 @@
 {
-  "v": 22,
+  "v": 23,
   "notes": [
-    "🔔 The Baby Tracker can now let you know when it's been updated. Turn it on in ⚙️ Settings → Updates.",
-    "An \"updated, Reload\" bar now shows if a new version comes out while the app is open."
-  ]
+    "😴 The sleep timer can now show on your lock screen while he's asleep, with a ☀️ Woke up button. Turn it on in ⚙️ Settings → Lock screen, on each phone."
+  ],
+  "push": "😴 New: show the sleep timer on your lock screen. Turn it on in Settings → Lock screen."
 }
