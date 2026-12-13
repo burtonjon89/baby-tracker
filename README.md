@@ -46,3 +46,18 @@ and lets each phone turn on "Baby Tracker updated" notifications (⚙️ Setting
 (keep all three the same number). After merge, the **Announce update** Action waits for Pages and calls the
 `app-updates` Supabase function (source in burtonjon89/shopping-list `supabase/functions/app-updates`), which sends each version once.
 The notification only says the app was updated; it never carries baby data.
+
+## Sleep timer on the lock screen
+
+Settings → Lock screen turns it on, per phone. While the sleep timer runs, every phone that turned it
+on shows "😴 Kai is asleep · since 7:42 pm" with a ☀️ Woke up button; waking replaces it with how long he slept.
+
+- `sleep-note.js` draws the notification (shared by the page and `sw.js`); `sleep-notify.js` subscribes the
+  phone and calls the `baby-sleep` function when the timer starts or stops.
+- `supabase/functions/baby-sleep` (deployed with verify_jwt off; it checks the caller's sign-in token itself)
+  pushes to every phone in the `sleep_subs` table. It reuses the `push_keys` VAPID pair, so the phone's push
+  subscription is shared with the update notices. Nothing about the baby is stored there.
+- Table: `create table sleep_subs (endpoint text primary key, sub jsonb not null, created_at timestamptz not null default now());`
+  with row level security on and no policies.
+- A web app can't show a ticking clock or a status-bar chip (Android "Live Updates" are native-only), so
+  Android's own "5m / 1h" age label on the notification does the counting.

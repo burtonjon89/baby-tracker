@@ -1,7 +1,8 @@
 // Offline support: keeps the app's own files on the phone.
 // Supabase traffic is left alone: sync.js keeps its own offline copy of the data.
-const CACHE = 'baby-tracker-v22';
-const SHELL = ['./', 'index.html', 'serve.js', 'sync.js', 'updates.js', 'config.js', 'vendor/supabase-2.120.0.js', 'vendor/fonts/dm-sans-latin.woff2', 'manifest.webmanifest',
+importScripts('sleep-note.js');
+const CACHE = 'baby-tracker-v23';
+const SHELL = ['./', 'index.html', 'serve.js', 'sync.js', 'sleep-note.js', 'sleep-notify.js', 'updates.js', 'config.js', 'vendor/supabase-2.120.0.js', 'vendor/fonts/dm-sans-latin.woff2', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
@@ -35,14 +36,37 @@ self.addEventListener('fetch', e => {
 self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (err) { d = { body: e.data && e.data.text() }; }
+  if (d.kind === 'sleep') {   // "Kai is asleep / woke up" from the baby-sleep function
+    const n = self.BTSleepNote(d, self.registration.scope);
+    e.waitUntil(self.registration.getNotifications({ tag: 'sleep' }).then(list => {
+      // A late "asleep" for a sleep that has already ended keeps the "woke up" one (shown again,
+      // because Chrome wants every push to show something).
+      const cur = list[0] && list[0].data;
+      const pick = d.state === 'asleep' && cur && cur.state === 'awake' && cur.start === d.start ? self.BTSleepNote(cur, self.registration.scope) : n;
+      return self.registration.showNotification(pick.title, pick.options);
+    }));
+    return;
+  }
   e.waitUntil(self.registration.showNotification(d.title || 'Baby Tracker', {
     body: d.body || '', tag: d.tag || 'update', renotify: true,
     icon: 'icons/icon-192.png', badge: 'icons/badge-96.png', data: { url: d.url || self.registration.scope },
   }));
 });
 self.addEventListener('notificationclick', e => {
-  e.notification.close();
-  const url = (e.notification.data && e.notification.data.url) || self.registration.scope;
+  const nd = e.notification.data || {};
+  // "☀️ Woke up" on the sleep notification: open the app, which stops the timer.
+  if (e.action === 'wake' && nd.start) {
+    e.notification.close();
+    e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+      const open = list.find(c => c.url.startsWith(self.registration.scope));
+      if (open) { open.postMessage({ type: 'sleep-wake', start: nd.start }); return open.focus(); }
+      return self.clients.openWindow(self.registration.scope + '#wake=' + nd.start);
+    }));
+    return;
+  }
+  // Tapping the "asleep" one opens the app but leaves it up; others go away when tapped.
+  if (nd.state !== 'asleep') e.notification.close();
+  const url = nd.url || self.registration.scope;
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
     const open = list.find(c => c.url.startsWith(self.registration.scope));
     return open ? open.focus() : self.clients.openWindow(url);

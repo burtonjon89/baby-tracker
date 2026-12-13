@@ -58,6 +58,11 @@ export async function signIn(email, password) {
   const { error } = await sb.auth.signInWithPassword({ email, password });
   if (error) throw authErr(error);
 }
+// The signed-in user's access token, for calling the family's Supabase functions.
+export async function token() {
+  const { data } = await sb.auth.getSession();
+  return data.session ? data.session.access_token : null;
+}
 export async function logOut() {
   await flush();
   stop(); cache = {}; outbox = []; save(LS_CACHE, cache); save(LS_OUT, outbox);
