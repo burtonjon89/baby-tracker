@@ -1,0 +1,30 @@
+# After a release (a change to version.json on main), wait until GitHub Pages serves the new
+# version, then ask the app-updates function to send the "updated" notification to every device
+# that turned it on. The function reads the live version.json itself and sends each version once,
+# so re-running this is harmless.
+name: Announce update
+on:
+  push:
+    branches: [main]
+    paths: [version.json]
+  workflow_dispatch:
+jobs:
+  announce:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Wait for the new version to be live
+        run: |
+          want=$(jq -r .v version.json)
+          for i in $(seq 1 60); do
+            live=$(curl -fsS "https://burtonjon89.github.io/baby-tracker/version.json?t=$(date +%s%N)" | jq -r .v || true)
+            echo "try $i: live $live, want $want"
+            [ "$live" -ge "$want" ] 2>/dev/null && exit 0
+            sleep 15
+          done
+          echo "Pages never served version $want"; exit 1
+      - name: Send the notification
+        run: |
+          curl -fsS -X POST https://mjkezdkerunupkzxwycq.supabase.co/functions/v1/app-updates \
+            -H 'Content-Type: application/json' -d '{"action":"release","app":"baby"}'
