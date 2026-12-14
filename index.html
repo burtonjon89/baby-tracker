@@ -155,6 +155,16 @@ textarea{resize:vertical}
 .foodpick span small{color:var(--muted);font-weight:700;margin-left:3px}
 .subhead{font-size:12.5px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:12px 0 6px}
 .addfood{display:flex;gap:6px;margin-top:8px}
+.foodfind{position:sticky;top:-6px;z-index:3;background:var(--bg);padding:6px 0 2px;margin:0 0 2px;box-shadow:0 8px 8px -8px rgba(0,0,0,.12)}
+.foodfind input{width:100%;border-radius:999px;padding:11px 16px;font-size:16px}
+.gtabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:8px 0 6px}
+.gtabs::-webkit-scrollbar{display:none}
+.gtab{flex:none;border:1.5px solid color-mix(in srgb,var(--gc) 40%,var(--line));background:color-mix(in srgb,var(--gc) 10%,var(--card));color:var(--ink);border-radius:999px;padding:7px 12px;font-weight:800;font-size:13.5px;white-space:nowrap;cursor:pointer}
+.foodfind.searching .gtabs,.foodsecs.searching .subhead{display:none}
+.ticked{font-size:13px;font-weight:700;color:var(--muted);padding:0 4px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ticked b{color:var(--ink)}
+.fpgh{font-weight:800;font-size:13.5px;margin:14px 0 6px;padding-left:9px;border-left:4px solid var(--gc)}
+.fgsec{scroll-margin-top:130px}
 .addfood input{flex:1}
 .progress{height:10px;border-radius:99px;background:var(--soft);overflow:hidden;margin:8px 0 4px}
 .progress i{display:block;height:100%;background:linear-gradient(90deg,#fbbf24,#f59e0b);border-radius:99px}
@@ -771,18 +781,59 @@ function allergenCard(al){ if(!al.length) return '';
     <p class="hint" style="text-align:left;font-size:11.5px;margin-top:8px">Source: <a href="https://www.allergy.org.au/images/pc/ASCIA_PC_How_to_Introduce_Solid_Foods_FAQ_2024.pdf" target="_blank" rel="noopener">ASCIA, How to introduce solid foods (2024)</a>: “continue to give the food to your baby regularly (twice weekly)”, and if he has a reaction, stop that food and seek medical advice.</p></div>`; }
 function foodIdeas(n){ const tried=new Set(foodStats().map(s=>s.name.toLowerCase())); return FOODS.filter(([f])=>!tried.has(f.toLowerCase())).slice(0,n).map(([f])=>f); }
 function foodChip(n,checked){ return `<label><input type="checkbox" name="s_foods" value="${esc(n)}" ${checked?'checked':''}><span>${foodEmoji(n)} ${esc(n)}${isAllergen(n)?'<small>⚠️</small>':''}</span></label>`; }
-function foodPicker(selected, extra){
+document.addEventListener('input',ev=>{if(ev.target.name==='s_find') filterFoods(ev.target.value)});
+// Enter in the food search must not submit (save) the meal: tick the only match, or add a new food.
+document.addEventListener('keydown',ev=>{ const t=ev.target; if(t.name!=='s_find'||ev.key!=='Enter') return; ev.preventDefault();
+  const f=$('#sheetForm'), vis=[...f.querySelectorAll('.foodsecs .foodpick label:not([hidden]) input')];
+  if(t.value.trim()&&!vis.length) addFoundFood();
+  else if(vis.length===1||vis.some(x=>x.value.toLowerCase()===t.value.trim().toLowerCase())){ (vis.length===1?vis[0]:vis.find(x=>x.value.toLowerCase()===t.value.trim().toLowerCase())).checked=true; t.value=''; filterFoods(''); renderTicked(); renderTexList(); }
+  else t.blur(); });
+const GROUP_SHORT={veg:'Veg',fruit:'Fruit',grain:'Grains',meat:'Meat',sea:'Seafood',beans:'Beans',dairy:'Dairy & eggs',nuts:'Nuts & seeds'};
+// Food picker: search box + food-group jump tabs (pinned while scrolling), then Had before, Ideas, and every other food by group.
+function foodPicker(selected){
   const sel=new Set(selected.map(x=>x.toLowerCase()));
   const tried=foodStats().map(s=>s.name), triedSet=new Set(tried.map(x=>x.toLowerCase()));
-  const ideas=foodIdeas(8);
-  const rest=FOODS.map(([f])=>f).filter(f=>!triedSet.has(f.toLowerCase())&&!ideas.includes(f));
+  const ideas=foodIdeas(8), shown=new Set([...triedSet,...ideas.map(x=>x.toLowerCase())]);
   const custom=selected.filter(x=>!triedSet.has(x.toLowerCase())&&!FOOD_INFO[x.toLowerCase()]);
-  const restSel=rest.some(f=>sel.has(f.toLowerCase()));
-  return `${tried.length||custom.length?`<div class="subhead">⭐ Had before</div><div class="foodpick mine">${[...custom,...tried].map(n=>foodChip(n,sel.has(n.toLowerCase()))).join('')}</div>`:''}
-    <div class="subhead">✨ Ideas to try next</div><div class="foodpick ${tried.length||custom.length?'':'mine'}">${ideas.map(n=>foodChip(n,sel.has(n.toLowerCase()))).join('')}</div>
-    ${rest.length?`${restSel?'':'<button type="button" class="btn link" data-more-foods>Show all foods</button>'}<div class="foodpick rest" ${restSel?'':'hidden'} style="margin-top:6px">${rest.map(n=>foodChip(n,sel.has(n.toLowerCase()))).join('')}</div>`:''}
-    <div class="addfood"><input type="text" name="s_other" placeholder="➕ Another food…" autocomplete="off"><button type="button" class="btn sm" data-add-food>Add</button></div>
+  const chips=list=>list.map(n=>foodChip(n,sel.has(n.toLowerCase()))).join('');
+  const groups=FOOD_GROUPS.map(g=>({g,items:g.items.map(([n])=>n).filter(n=>!shown.has(n.toLowerCase()))})).filter(x=>x.items.length);
+  const mine=tried.length||custom.length;
+  return `<div class="foodfind"><input type="search" name="s_find" placeholder="🔍 Search ${FOODS.length} foods…" autocomplete="off" autocapitalize="off" enterkeyhint="done" aria-label="Search foods">
+      ${groups.length?`<div class="gtabs">${groups.map(({g})=>`<button type="button" class="gtab" style="--gc:${g.c}" data-jump-group="${g.k}">${g.e} ${GROUP_SHORT[g.k]||esc(g.name)}</button>`).join('')}</div>`:''}
+      <div class="ticked" data-ticked></div></div>
+    <div class="foodsecs">
+    <div data-sec ${mine?'':'hidden'} data-mine-sec><div class="subhead">⭐ Had before</div><div class="foodpick mine">${chips([...custom,...tried])}</div></div>
+    <div data-sec><div class="subhead">✨ Ideas to try next</div><div class="foodpick">${chips(ideas)}</div></div>
+    ${groups.length?`<div data-sec><div class="subhead">📚 All foods</div>${groups.map(({g,items})=>`<div class="fgsec" data-fg="${g.k}"><div class="fpgh" style="--gc:${g.c}">${g.e} ${esc(g.name)}</div><div class="foodpick">${chips(items)}</div></div>`).join('')}</div>`:''}
+    </div>
+    <div class="foodnone" hidden><p class="hint" style="text-align:left;margin:4px 0 6px">No match in the list.</p><button type="button" class="btn sm" data-add-found>➕ Add “<span></span>” as a new food</button></div>
     <p class="hint" style="text-align:left;font-weight:600">⚠️ marks common allergens: only one new allergen per meal.</p>`;
+}
+// Search: a food matches when any word in its name starts with what was typed ("ch" finds Cherry, Bok choy);
+// from 3 letters, anywhere in the name also counts ("nut" finds Peanut butter).
+function foodMatches(name,q){ const n=name.toLowerCase(); return n.split(/[^a-z0-9']+/).some(w=>w.startsWith(q))||(q.length>=3&&n.includes(q)); }
+function filterFoods(q){
+  const f=$('#sheetForm'); if(!f||!f.querySelector('.foodsecs')) return; q=q.trim().toLowerCase();
+  f.querySelector('.foodfind').classList.toggle('searching',!!q); f.querySelector('.foodsecs').classList.toggle('searching',!!q);
+  let hits=0;
+  f.querySelectorAll('.foodsecs .foodpick label').forEach(l=>{ const ok=!q||foodMatches(l.querySelector('input').value,q); l.hidden=!ok; if(ok&&q) hits++; });
+  f.querySelectorAll('.fgsec,[data-sec]').forEach(s=>{ if(s.hasAttribute('data-mine-sec')&&!s.querySelector('label')){s.hidden=true;return}
+    s.hidden=!!q&&![...s.querySelectorAll('label')].some(l=>!l.hidden); });
+  const none=f.querySelector('.foodnone'); none.hidden=!q||hits>0; none.querySelector('span').textContent=q;
+  // Keep the results just under the pinned search box, even if the list was scrolled a long way down.
+  const body=f.querySelector('.sheet-body'), find=f.querySelector('.foodfind'), secs=f.querySelector('.foodsecs');
+  const gap=secs.getBoundingClientRect().top-find.getBoundingClientRect().bottom; if(q&&body&&gap<0) body.scrollTop+=gap-4;
+}
+function renderTicked(){
+  const f=$('#sheetForm'), box=f&&f.querySelector('[data-ticked]'); if(!box) return;
+  const seen=new Set(), names=[...f.querySelectorAll('input[name=s_foods]:checked')].map(x=>x.value).filter(n=>!seen.has(n.toLowerCase())&&seen.add(n.toLowerCase()));
+  box.innerHTML=names.length?`Ticked (${names.length}): <b>${names.map(n=>foodEmoji(n)+' '+esc(n)).join(', ')}</b>`:'Nothing ticked yet';
+}
+function addFoundFood(){
+  const f=$('#sheetForm'), inp=f&&f.querySelector('[name=s_find]'); const n=inp&&inp.value.trim(); if(!n) return;
+  const ex=[...f.querySelectorAll('input[name=s_foods]')].find(x=>x.value.toLowerCase()===n.toLowerCase());
+  if(ex) ex.checked=true; else { const sec=f.querySelector('[data-mine-sec]'); sec.hidden=false; sec.querySelector('.foodpick').insertAdjacentHTML('afterbegin',foodChip(n,true)); }
+  inp.value=''; filterFoods(''); renderTicked(); renderTexList();
 }
 // Prep picker: one row per ticked food, so a meal can mix purée, mash and finger food.
 function defaultTexture(n,entry){
@@ -951,7 +1002,7 @@ function renderSheet(){
     <div class="sheet-body">${BUILD[st.type](e,st)}${field('Notes',`<textarea name="notes" rows="2" placeholder="Optional">${esc(e.notes||'')}</textarea>`)}</div>
     <div class="sheet-foot">${e.id?`<button type="button" class="btn danger" data-del>Delete</button>`:''}<button type="submit" class="btn primary">Save</button></div></form>`;
   updateTicks();
-  renderTexList();
+  renderTexList(); renderTicked();
 }
 function renderServe(){
   const n=sheetState.food, info=FOOD_INFO[n.toLowerCase()]||{}, g=FOOD_GROUPS.find(x=>x.k===info.group)||{}, c=Serve.colour(n,g.c), mo=babyMo();
@@ -1014,7 +1065,6 @@ function onSubmit(f){
         out=base(st,f,{sub:'bottle',milk:val(f,'b_milk')||'breast',amount:a,t:fromLocalInput(val(f,'b_t'))});
       } else {
         const foods=[...f.querySelectorAll('input[name=s_foods]:checked')].map(x=>x.value);
-        const typed=val(f,'s_other').trim(); if(typed&&!foods.some(x=>x.toLowerCase()===typed.toLowerCase())) foods.push(typed);
         if(!foods.length){toast('🥣 Pick at least one food');return}
         const cur=readTextures(f), textures={}; for(const n of foods) textures[n]=cur[n.toLowerCase()]||defaultTexture(n,st.entry);
         const tset=[...new Set(Object.values(textures))];
@@ -1210,10 +1260,8 @@ document.addEventListener('click',ev=>{
   if(d.serve){openServe(d.serve);return}
   if(d.tryFood){openSheet('feed',null,{sub:'solids',pre:[d.tryFood]});return}
   if(d.logSolids!==undefined){openSheet('feed',null,{sub:'solids'});return}
-  if(d.addFood!==undefined){const inp=$('#sheetForm [name=s_other]');const n=inp.value.trim();if(!n) return;
-    const box=$('#sheetForm .foodpick.mine')||$('#sheetForm .foodpick');const ex=[...box.querySelectorAll('input')].find(x=>x.value.toLowerCase()===n.toLowerCase());
-    if(ex){ex.checked=true}else{box.insertAdjacentHTML('afterbegin',foodChip(n,true))} inp.value='';renderTexList();return}
-  if(d.moreFoods!==undefined){$('#sheetForm .foodpick.rest').hidden=false;t.remove();return}
+  if(d.jumpGroup){const g=$('#sheetForm [data-fg="'+d.jumpGroup+'"]');if(g) g.scrollIntoView({behavior:'smooth',block:'start'});return}
+  if(d.addFound!==undefined){addFoundFood();return}
   if(d.edit){const e=entries.find(x=>x.id===d.edit);if(e) openSheet(e.type,e);return}
   if(d.filter){histFilter=d.filter;renderView();return}
   if(d.side){tapSide(d.side);return}
@@ -1237,7 +1285,7 @@ document.addEventListener('change',ev=>{
   const t=ev.target;
   if(t.name==='_sub'&&sheetState){sheetState.sub=t.value;document.querySelectorAll('#sheetForm .panel').forEach(p=>p.hidden=p.dataset.panel!==t.value);updateTicks()}
   if(t.name==='range'){chartRange=+t.value;renderView()}
-  if(t.name==='s_foods') renderTexList();
+  if(t.name==='s_foods'){ renderTexList(); renderTicked(); }
 });
 document.addEventListener('submit',ev=>{
   ev.preventDefault();
@@ -1291,6 +1339,6 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 <script src="sleep-note.js"></script>
 <script src="sleep-notify.js"></script>
 <!-- Update notices: bump data-v with version.json and CACHE in sw.js for each release. -->
-<script src="updates.js" data-app="baby" data-name="Baby Tracker" data-v="23" data-keep-sub="bt-sleep-push"></script>
+<script src="updates.js" data-app="baby" data-name="Baby Tracker" data-v="24" data-keep-sub="bt-sleep-push"></script>
 </body>
 </html>

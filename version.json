@@ -1,7 +1,7 @@
 {
-  "v": 23,
+  "v": 24,
   "notes": [
-    "😴 The sleep timer can now show on your lock screen while he's asleep, with a ☀️ Woke up button. Turn it on in ⚙️ Settings → Lock screen, on each phone."
+    "🔍 Logging solids is easier: search the foods list, or jump straight to a food group (Veg, Fruit, Meat…) with the buttons at the top."
   ],
-  "push": "😴 New: show the sleep timer on your lock screen. Turn it on in Settings → Lock screen."
+  "push": "🔍 New: search foods and jump by food group when logging solids."
 }

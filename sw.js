@@ -1,7 +1,7 @@
 // Offline support: keeps the app's own files on the phone.
 // Supabase traffic is left alone: sync.js keeps its own offline copy of the data.
 importScripts('sleep-note.js');
-const CACHE = 'baby-tracker-v23';
+const CACHE = 'baby-tracker-v24';
 const SHELL = ['./', 'index.html', 'serve.js', 'sync.js', 'sleep-note.js', 'sleep-notify.js', 'updates.js', 'config.js', 'vendor/supabase-2.120.0.js', 'vendor/fonts/dm-sans-latin.woff2', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
