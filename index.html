@@ -189,6 +189,7 @@ button.alpill{cursor:pointer}
 :root[data-theme=dark] .alrow.ok .alpill{background:#14532d;color:#bbf7d0}:root[data-theme=dark] .alrow.due .alpill{background:#78350f;color:#fde68a}:root[data-theme=dark] .alrow.overdue .alpill,:root[data-theme=dark] .alrow.rx .alpill{background:#7f1d1d;color:#fecaca}:root[data-theme=dark] .alrow.rx .fn div{color:#fca5a5}
 .alwarn{border-left:4px solid #f59e0b}.alcount{background:#f59e0b;color:#fff;border-radius:999px;padding:1px 8px;font-size:12px;margin-left:4px;letter-spacing:0}
 .alnudge{display:block;width:100%;text-align:left;border:0;border-left:4px solid #f59e0b;font:inherit;font-size:14px;color:var(--ink);cursor:pointer}
+.qnudge{border-left-color:#ef4444;cursor:default}
 .frow.later .tick{visibility:hidden}
 .frow .fn.tap{cursor:pointer}
 .frow .fn .how{font-size:11px;font-weight:800;color:var(--accent);margin-left:4px;white-space:nowrap}
@@ -511,6 +512,7 @@ function startDb(d){
   const fail=e=>{clearTimeout(timer); if(e && (e.code==='revoked'||e.code==='invalid_argument')) notice('This account can’t open the tracker. Check the Supabase setup.'); else notice('Lost connection to saved data. Reload to reconnect.')};
   unsubs.push(db.collection('entries').orderBy('t','desc').limit(5000).onSnapshot(s=>{
     entries=s.docs.map(d=>Object.assign({}, d.data(), {id:d.id})); sortEntries();
+    if(window.QuietAlert&&!QuietAlert.due(entries,timers)) QuietAlert.clear().catch(()=>{});
     if(!s.metadata.fromCache){loadedOnce=true;clearTimeout(timer);notice('')}
     renderAll(true);
   }, fail));
@@ -646,7 +648,9 @@ function viewToday(){
   const rec=`<div class="card"><h3>🕒 Recent</h3>${recent.length?`<div class="list">${recent.map(e=>itemHTML(e, startOfDay(e.t)!==startOfDay(Date.now()))).join('')}</div>`:`<div class="empty">👶 Nothing logged yet. Tap a tile above to add the first entry.</div>`}</div>`;
   const late=allergenStatus().filter(a=>a.state==='overdue'||a.state==='due');
   const nudge=late.length?`<button class="card alnudge" data-tab="foods"><b>🔁 Allergens to give soon:</b> ${late.slice(0,5).map(a=>a.emoji+' '+esc(a.name)).join(', ')}${late.length>5?' +'+(late.length-5):''} <span class="muted">· Foods ›</span></button>`:'';
-  return `<div class="grid">${tiles}</div>${nudge}${sum}${rec}`;
+  const q=window.QuietAlert&&QuietAlert.due(entries,timers);
+  const quiet=q?`<div class="card alnudge qnudge"><b>⏰ Nothing logged for ${fmtDur(q.ms)}</b><br><span class="muted">${q.last<q.since?'Nothing since '+fmtTime(q.last)+' (night hours don’t count).':'Last entry at '+fmtTime(q.last)+'.'} Time for a feed or nappy check?</span></div>`:'';
+  return `<div class="grid">${tiles}</div>${quiet}${nudge}${sum}${rec}`;
 }
 function viewHistory(){
   const chips=[['all','All'],...Object.entries(CATS).filter(([k,c])=>!c.hidden).map(([k,c])=>[k,c.icon+' '+c.label])].map(([k,l])=>`<button class="chip ${histFilter===k?'on':''}" data-filter="${k}">${l}</button>`).join('');
@@ -944,7 +948,7 @@ function renderSheet(){
   const st=sheetState; if(!st) return;
   if(st.type==='settings') return renderSettings();
   if(st.type==='serve') return renderServe();
-  if(st.type==='sleeppush') return;   // its own panel, drawn by sleepPushPanel()
+  if(st.type==='sleeppush'||st.type==='quiet') return;   // own panels, drawn by sleepPushPanel() / quietPanel()
   const c=CATS[st.type], e=st.entry||{};
   $('#sheet').innerHTML=`<form id="sheetForm" style="--c:${c.color}" autocomplete="off">
     <div class="sheet-head"><span class="sicon">${c.icon}</span><h2>${e.id?'Edit ':''}${c.label}</h2><button type="button" class="x" data-close>✕</button></div>
@@ -982,6 +986,7 @@ function renderSettings(){
       ${field('Units',seg('units',{metric:'Metric (ml, kg, cm, °C)',imperial:'Imperial (oz, lb, in, °F)'},profile.units||'metric'))}
       ${field('Export',`<button type="button" class="btn ghost" data-export style="width:100%">Copy all entries as CSV</button><button type="button" class="btn ghost" data-backup style="width:100%;margin-top:8px">Download backup (JSON)</button>`)}
       ${field('Lock screen',`<button type="button" class="btn ghost" data-sleeppush style="width:100%">😴 Show the sleep timer on this phone’s lock screen</button>`)}
+      ${field('Quiet alert',`<button type="button" class="btn ghost" data-quiet style="width:100%">⏰ Nothing logged for ${QuietAlert.prefs().hours} hours (daytime)</button>`)}
       ${field('Updates',`<button type="button" class="btn ghost" data-updates style="width:100%">🔔 Tell me when the app is updated</button>`)}
       ${field('Import',`<button type="button" class="btn ghost" data-import style="width:100%">Restore backup or old app file (.json / .abt)</button>`)}
       <p class="hint">${mode==='db'?'Entries sync between everyone signed in.':'Entries are saved on this device only.'}</p>
@@ -1121,6 +1126,41 @@ document.addEventListener('click',async ev=>{
   }catch(e){ console.error(e); toast('Couldn’t change it. Try again when online.'); }
   finally{ b.disabled=false; }
 });
+const hr=h=>h===0||h===24?'midnight':h===12?'noon':(h%12)+(h<12?' am':' pm');
+async function quietPanel(){
+  const p=QuietAlert.prefs(), st=mode!=='db'?'signin':await QuietAlert.state();
+  const hrs={2:'2h',3:'3h',4:'4h',5:'5h',6:'6h'}, froms={}, tos={};
+  [5,6,7,8,9].forEach(h=>froms[h]=hr(h)); [18,19,20,21,22].forEach(h=>tos[h]=hr(h));
+  const push={signin:'Sign in to sync first to get it as a notification.',
+    unsupported:'This browser can’t show notifications. Open the tracker in Chrome, installed to the home screen.',
+    blocked:'Notifications are blocked for the tracker. Allow them in the phone’s settings, then come back here.',
+    off:'Also send a notification to this phone, even when the app is closed. Once for each quiet stretch.',
+    on:'Notifications are on for this phone.'}[st];
+  $('#sheet').innerHTML=`<div style="--c:#ef4444"><div class="sheet-head"><span class="sicon" style="--c:#ef4444">⏰</span><h2>Quiet alert</h2><button type="button" class="x" data-close>✕</button></div>
+    <div class="sheet-body" id="quietForm"><p>Remind us when nothing has been logged for a while during the day. Night hours are ignored: the count starts again each morning, and a running sleep or feed timer counts as logging.</p>
+    ${field('Nothing logged for',seg('q_hours',hrs,String(p.hours)))}
+    ${field('Day starts',seg('q_from',froms,String(p.from)))}
+    ${field('Day ends',seg('q_to',tos,String(p.to)))}
+    <p class="hint" style="text-align:left">${push}</p>
+    ${st==='off'?`<button type="button" class="btn primary" style="width:100%;--c:#ef4444" data-quiet-on>Notify this phone</button>`:st==='on'?`<button type="button" class="btn ghost" style="width:100%" data-quiet-off>Stop notifying this phone</button>`:''}
+    <p class="hint">These settings are for this phone. The other phone sets its own.</p></div></div>`;
+  sheetState={type:'quiet'}; $('#sheetWrap').classList.add('open');
+}
+document.addEventListener('change',async ev=>{
+  const i=ev.target; if(!i.name||!/^q_(hours|from|to)$/.test(i.name)) return;
+  try{ await QuietAlert.setPrefs({[i.name.slice(2)]:+i.value}); }catch(e){ console.error(e); toast('Saved here. The notification will update when online.'); }
+  if(tab==='today') renderView();
+});
+document.addEventListener('click',async ev=>{
+  const b=ev.target.closest('[data-quiet-on],[data-quiet-off]'); if(!b) return;
+  b.disabled=true;
+  try{
+    if(b.hasAttribute('data-quiet-on')){ if(!await QuietAlert.on()){toast('Notifications are blocked for this app');return} toast('⏰ This phone will be told when it goes quiet'); }
+    else { await QuietAlert.off(); toast('Quiet alert notifications off'); }
+    closeSheet();
+  }catch(e){ console.error(e); toast('Couldn’t change it. Try again when online.'); }
+  finally{ b.disabled=false; }
+});
 function exportCSV(){
   const cols=['date','time','type','sub','details','notes'];
   const rows=entries.slice().reverse().map(e=>{const d=describe(e);return [dayKey(e.t),fmtTime(e.t),CATS[e.type]?.label||e.type,e.sub||e.kind||'',d.t+(d.d?' — '+d.d:''),e.notes||'']});
@@ -1229,6 +1269,7 @@ document.addEventListener('click',ev=>{
   if(d.backup!==undefined){downloadBackup();return}
   if(d.import!==undefined){if(!Store.ready()) return; $('#importFile').click();return}
   if(d.sleeppush!==undefined){closeSheet();sleepPushPanel();return}
+  if(d.quiet!==undefined){closeSheet();quietPanel();return}
   if(d.updates!==undefined){closeSheet();window.AppUpdates&&AppUpdates.panel();return}
   if(d.signout!==undefined){closeSheet();stopDb();Sync.logOut();return}
 });
@@ -1280,6 +1321,7 @@ renderAll();
   try{ const S=await import('./sync.js'); Sync=S.configured()?S:false; }catch(e){ console.error('Sync failed to load',e); Sync=false; }
   if(!Sync){ startLocal(); return; }
   Sync.init(handleWriteError);
+  QuietAlert.init({token:()=>Sync.token()});
   SleepNotify.init({token:()=>Sync.token(), name:()=>profile.name||'Baby', onWake:s=>{pendingWake=s;tryWake()}});
   Sync.onUser(u=>{
     if(u){ userEmail=u.email||''; $('#login').classList.remove('show'); if(mode!=='db'){ startDb(Sync.db); moveLocalEntries(); } }
@@ -1290,7 +1332,8 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 </script>
 <script src="sleep-note.js"></script>
 <script src="sleep-notify.js"></script>
+<script src="quiet-alert.js"></script>
 <!-- Update notices: bump data-v with version.json and CACHE in sw.js for each release. -->
-<script src="updates.js" data-app="baby" data-name="Baby Tracker" data-v="23" data-keep-sub="bt-sleep-push"></script>
+<script src="updates.js" data-app="baby" data-name="Baby Tracker" data-v="25" data-keep-sub="bt-sleep-push,bt-quiet-push"></script>
 </body>
 </html>
