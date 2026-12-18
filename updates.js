@@ -99,8 +99,8 @@ html[data-theme=dark] .au-card{background:#26213d;color:#f1eeff}html[data-theme=
   }
   async function off() {
     const r = await navigator.serviceWorker.getRegistration(BASE), sub = r && await r.pushManager.getSubscription();
-    // data-keep-sub names a localStorage flag of another feature that shares this push subscription.
-    const keep = S.dataset.keepSub && localStorage.getItem(S.dataset.keepSub) === '1';
+    // data-keep-sub names localStorage flags (comma-separated) of other features that share this push subscription.
+    const keep = (S.dataset.keepSub || '').split(',').some(k => k && localStorage.getItem(k.trim()) === '1');
     if (sub) { await call({ action: 'unsubscribe', endpoint: sub.endpoint }).catch(() => {}); if (!keep) await sub.unsubscribe(); }
     localStorage.removeItem('upd-' + APP + '-push');
     toast('🔕 Update notifications off');

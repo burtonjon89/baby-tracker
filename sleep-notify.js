@@ -46,8 +46,8 @@
     const r = await navigator.serviceWorker.getRegistration(), sub = r && await r.pushManager.getSubscription();
     if (sub) {
       await call({ action: 'unsubscribe', endpoint: sub.endpoint }).catch(() => {});
-      // Keep the browser subscription if update notices still use it.
-      if (localStorage.getItem('upd-baby-push') !== '1') await sub.unsubscribe().catch(() => {});
+      // Keep the browser subscription if update notices or the quiet alert still use it.
+      if (localStorage.getItem('upd-baby-push') !== '1' && localStorage.getItem('bt-quiet-push') !== '1') await sub.unsubscribe().catch(() => {});
     }
     await clear(true);
   }

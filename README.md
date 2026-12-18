@@ -9,6 +9,7 @@ Live at https://burtonjon89.github.io/baby-tracker/ (GitHub Pages from `main`). 
 ## Files
 - `index.html`: the whole app (screens, forms, charts).
 - `sync.js`: Supabase sign-in and sync, with an on-phone copy and an outbox for offline changes.
+- `quiet-alert.js`: the "nothing logged for 4 hours" daytime alert (see Quiet alert below).
 - `config.js`: the Supabase project URL and publishable key. While it's `null`, data stays on each device.
 - `sw.js`, `manifest.webmanifest`, `icons/`: what makes it installable and work offline.
 - `vendor/supabase-2.120.0.js`: the Supabase JS client, bundled so the app needs no CDN.
@@ -61,3 +62,30 @@ on shows "😴 Kai is asleep · since 7:42 pm" with a ☀️ Woke up button; wak
   with row level security on and no policies.
 - A web app can't show a ticking clock or a status-bar chip (Android "Live Updates" are native-only), so
   Android's own "5m / 1h" age label on the notification does the counting.
+
+## Quiet alert ("nothing logged for 4 hours")
+
+`quiet-alert.js` shows a card on Today when nothing has been logged for a while in the daytime
+(default 4 hours, 7 am to 7 pm, set per phone in Settings → Quiet alert). Night hours never count,
+and a running sleep or feed timer counts as logging. A phone can also turn on a push notification.
+
+Server side (already set up in the family project):
+
+- Edge function `baby-quiet` (`supabase/functions/baby-quiet`, verify_jwt off). `subscribe`/`unsubscribe`
+  need a signed-in token; `check` needs none and sends each phone one alert per quiet stretch.
+- Table `quiet_subs` (RLS on, no policies) and SQL function `quiet_last_logged()` (service role only):
+
+```sql
+create table public.quiet_subs (endpoint text primary key, sub jsonb not null, tz text not null,
+  hours numeric not null default 4, day_from int not null default 7, day_to int not null default 19,
+  alerted_for bigint, created_at timestamptz not null default now());
+alter table public.quiet_subs enable row level security;
+-- quiet_last_logged(): max of each entry's t / end / t+dur, capped at now (see the function in the database)
+create extension if not exists pg_cron;
+select cron.schedule('baby-quiet-check', '*/10 * * * *', $$ select net.http_post(
+  url := 'https://<project>.supabase.co/functions/v1/baby-quiet',
+  body := '{"action":"check"}'::jsonb, headers := '{"Content-Type":"application/json"}'::jsonb) $$);
+```
+
+If the family passphrase (end-to-end encryption) is ever turned on, the server can no longer read entry
+times, so the push stops working; the Today card keeps working.

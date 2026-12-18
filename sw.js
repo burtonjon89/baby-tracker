@@ -1,8 +1,8 @@
 // Offline support: keeps the app's own files on the phone.
 // Supabase traffic is left alone: sync.js keeps its own offline copy of the data.
 importScripts('sleep-note.js');
-const CACHE = 'baby-tracker-v23';
-const SHELL = ['./', 'index.html', 'serve.js', 'sync.js', 'sleep-note.js', 'sleep-notify.js', 'updates.js', 'config.js', 'vendor/supabase-2.120.0.js', 'vendor/fonts/dm-sans-latin.woff2', 'manifest.webmanifest',
+const CACHE = 'baby-tracker-v25';
+const SHELL = ['./', 'index.html', 'serve.js', 'sync.js', 'sleep-note.js', 'sleep-notify.js', 'quiet-alert.js', 'updates.js', 'config.js', 'vendor/supabase-2.120.0.js', 'vendor/fonts/dm-sans-latin.woff2', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
@@ -44,6 +44,14 @@ self.addEventListener('push', e => {
       const cur = list[0] && list[0].data;
       const pick = d.state === 'asleep' && cur && cur.state === 'awake' && cur.start === d.start ? self.BTSleepNote(cur, self.registration.scope) : n;
       return self.registration.showNotification(pick.title, pick.options);
+    }));
+    return;
+  }
+  if (d.kind === 'quiet') {   // "Nothing logged for 4 hours" from the baby-quiet function
+    const at = d.since ? new Date(d.since).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '';
+    e.waitUntil(self.registration.showNotification('⏰ Nothing logged' + (at ? ' since ' + at : ' for a while'), {
+      body: 'No feed, nappy or sleep logged for ' + (d.name || 'Baby') + ' in over ' + (d.hours || 4) + ' hours today. Tap to add one.',
+      tag: 'quiet', renotify: true, icon: 'icons/icon-192.png', badge: 'icons/badge-96.png', data: { url: self.registration.scope },
     }));
     return;
   }
