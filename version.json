@@ -1,7 +1,8 @@
 {
   "v": 26,
   "notes": [
-    "👪 Behind the scenes: the tracker can now be shared with another family. Each family only ever sees its own baby's entries."
+    "👪 Behind the scenes: the tracker can now be shared with another family. Each family only ever sees its own baby's entries.",
+    "🔑 Change your password any time in ⚙️ Settings → Change password."
   ],
   "push": "👪 Baby Tracker can now be shared with other families. Each family sees only its own data."
 }
