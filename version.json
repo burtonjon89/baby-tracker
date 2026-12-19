@@ -1,7 +1,7 @@
 {
-  "v": 25,
+  "v": 26,
   "notes": [
-    "⏰ New quiet alert: if nothing has been logged for 4 hours during the day, Today shows a reminder. Night hours don't count. Change the hours, or get it as a notification, in ⚙️ Settings → Quiet alert."
+    "👪 Behind the scenes: the tracker can now be shared with another family. Each family only ever sees its own baby's entries."
   ],
-  "push": "⏰ New: a reminder when nothing's been logged for 4 hours in the day. Settings → Quiet alert."
+  "push": "👪 Baby Tracker can now be shared with other families. Each family sees only its own data."
 }

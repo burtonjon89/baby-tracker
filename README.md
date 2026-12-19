@@ -40,6 +40,18 @@ alter publication supabase_realtime add table public.tracker_docs;
 Free Supabase projects pause after about a week with no activity; restore from the dashboard if that happens.
 Settings → "Download backup (JSON)" saves everything; "Restore from backup" loads it back.
 
+## Families
+
+More than one family can use the tracker, each seeing only its own data (`supabase/families.sql`).
+Every login belongs to one family in `family_members`; `tracker_docs` rows carry `family_id`, which the
+database fills in from the signed-in login, and row level security shows each family only its own rows.
+The lock-screen and quiet-alert functions only push to phones in the same family. The shopping list tables
+stay with the `burton` family.
+
+To add a family: create their login in Supabase (Authentication → Add user), then run the two `insert`
+lines at the end of `supabase/families.sql` with their email and a short family name. They open the same
+link, sign in, and start with an empty tracker.
+
 ## Update notices
 `updates.js` shows an "updated, Reload" bar when a newer `version.json` is live, a What's new card once after an update,
 and lets each phone turn on "Baby Tracker updated" notifications (⚙️ Settings → Updates). For each release bump
