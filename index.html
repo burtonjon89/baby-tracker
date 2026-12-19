@@ -990,7 +990,7 @@ function renderSettings(){
       ${field('Updates',`<button type="button" class="btn ghost" data-updates style="width:100%">🔔 Tell me when the app is updated</button>`)}
       ${field('Import',`<button type="button" class="btn ghost" data-import style="width:100%">Restore backup or old app file (.json / .abt)</button>`)}
       <p class="hint">${mode==='db'?'Entries sync between everyone signed in.':'Entries are saved on this device only.'}</p>
-      ${userEmail?`<p class="hint">Signed in as ${esc(userEmail)}</p><button type="button" class="btn ghost" data-signout style="width:100%">Sign out</button>`:''}
+      ${userEmail?`<p class="hint">Signed in as ${esc(userEmail)}</p><button type="button" class="btn ghost" data-pwpanel style="width:100%;margin-bottom:8px">🔑 Change password</button><button type="button" class="btn ghost" data-signout style="width:100%">Sign out</button>`:''}
     </div>
     <div class="sheet-foot"><button type="submit" class="btn primary">Save</button></div></form>`;
 }
@@ -1127,6 +1127,24 @@ document.addEventListener('click',async ev=>{
   finally{ b.disabled=false; }
 });
 const hr=h=>h===0||h===24?'midnight':h===12?'noon':(h%12)+(h<12?' am':' pm');
+function passwordPanel(){
+  $('#sheet').innerHTML=`<div style="--c:#6366f1"><div class="sheet-head"><span class="sicon" style="--c:#6366f1">🔑</span><h2>Change password</h2><button type="button" class="x" data-close>✕</button></div>
+    <form class="sheet-body" id="pwForm"><p>This changes the password for ${esc(userEmail||'this login')}, on every phone that uses it. Other phones stay signed in.</p>
+    <label class="field"><span class="flabel">New password</span><input type="password" name="pw1" autocomplete="new-password" minlength="8" required></label>
+    <label class="field"><span class="flabel">Type it again</span><input type="password" name="pw2" autocomplete="new-password" minlength="8" required></label>
+    <p class="hint" id="pwErr" style="text-align:left"></p>
+    <button type="submit" class="btn primary" style="width:100%;--c:#6366f1">Save new password</button></form></div>`;
+  sheetState={type:'password'}; $('#sheetWrap').classList.add('open');
+}
+document.addEventListener('submit',async ev=>{
+  const f=ev.target; if(f.id!=='pwForm') return; ev.preventDefault();
+  const a=f.elements.pw1.value, b=f.elements.pw2.value, err=$('#pwErr');
+  if(a.length<8){err.textContent='Use at least 8 characters.';return}
+  if(a!==b){err.textContent='The two passwords don’t match.';return}
+  const btn=f.querySelector('button[type=submit]'); btn.disabled=true; err.textContent='';
+  try{ await Sync.changePassword(a); closeSheet(); toast('Password changed.'); }
+  catch(e){ btn.disabled=false; err.textContent=e&&e.code==='network'?'No connection. Try again when online.':e&&e.code==='same_password'?'That’s the current password. Pick a new one.':e&&e.code==='weak_password'?'That password is too easy to guess. Try a longer one.':'Couldn’t change it. Try again.'; }
+});
 async function quietPanel(){
   const p=QuietAlert.prefs(), st=mode!=='db'?'signin':await QuietAlert.state();
   const hrs={2:'2h',3:'3h',4:'4h',5:'5h',6:'6h'}, froms={}, tos={};
@@ -1271,6 +1289,7 @@ document.addEventListener('click',ev=>{
   if(d.sleeppush!==undefined){closeSheet();sleepPushPanel();return}
   if(d.quiet!==undefined){closeSheet();quietPanel();return}
   if(d.updates!==undefined){closeSheet();window.AppUpdates&&AppUpdates.panel();return}
+  if(d.pwpanel!==undefined){closeSheet();passwordPanel();return}
   if(d.signout!==undefined){closeSheet();stopDb();Sync.logOut();return}
 });
 $('#settingsBtn').addEventListener('click',()=>openSheet('settings'));
@@ -1334,6 +1353,6 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 <script src="sleep-notify.js"></script>
 <script src="quiet-alert.js"></script>
 <!-- Update notices: bump data-v with version.json and CACHE in sw.js for each release. -->
-<script src="updates.js" data-app="baby" data-name="Baby Tracker" data-v="25" data-keep-sub="bt-sleep-push,bt-quiet-push"></script>
+<script src="updates.js" data-app="baby" data-name="Baby Tracker" data-v="26" data-keep-sub="bt-sleep-push,bt-quiet-push"></script>
 </body>
 </html>

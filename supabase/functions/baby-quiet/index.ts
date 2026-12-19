@@ -12,6 +12,7 @@
 //   { action: 'subscribe', sub, tz, hours, from, to }  -> { ok }
 //   { action: 'unsubscribe', endpoint }                 -> { ok }
 //   { action: 'check' }                                 -> { sent }
+// Each phone belongs to its family (family_id), and each family's quiet stretch is worked out from its own entries.
 // Table quiet_subs: row level security on, no policies, service role only. It holds push
 // subscriptions and settings, nothing about the baby.
 import webpush from 'npm:web-push@3.6.7';
@@ -25,7 +26,7 @@ const cors = {
 };
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 type SB = ReturnType<typeof createClient>;
-type Row = { endpoint: string; sub: webpush.PushSubscription; tz: string; hours: number; day_from: number; day_to: number; alerted_for: number | null };
+type Row = { family_id: string | null; endpoint: string; sub: webpush.PushSubscription; tz: string; hours: number; day_from: number; day_to: number; alerted_for: number | null };
 
 let publicKey = '';
 async function setKeys(sb: SB) {
@@ -54,8 +55,8 @@ function localClock(now: number, tz: string) {
 
 // The newest moment anything was logged (an entry's time, or its end for a sleep or feed),
 // worked out in the database by quiet_last_logged().
-async function lastLogged(sb: SB) {
-  const { data } = await sb.rpc('quiet_last_logged');
+async function lastLogged(sb: SB, fam: string) {
+  const { data } = await sb.rpc('quiet_last_logged', { fam });
   return typeof data === 'number' ? data : Number(data) || 0;
 }
 
@@ -68,35 +69,41 @@ Deno.serve(async req => {
   try { await setKeys(sb); } catch (e) { return json({ error: String(e) }, 500); }
 
   if (action === 'check') {
-    const { data: subs } = await sb.from('quiet_subs').select('*');
+    const { data: subs } = await sb.from('quiet_subs').select('*').not('family_id', 'is', null);
     if (!subs || !subs.length) return json({ sent: 0 });
-    const { data: tm } = await sb.from('tracker_docs').select('data').eq('path', 'meta/timers').maybeSingle();
-    const timers = (tm && tm.data && typeof tm.data === 'object') ? tm.data as Record<string, unknown> : {};
-    if (Object.keys(timers).some(k => timers[k])) return json({ sent: 0 });   // a sleep or feed is running
-    const last = await lastLogged(sb);
-    if (!last) return json({ sent: 0 });
     const now = Date.now();
-    const { data: prof } = await sb.from('tracker_docs').select('data').eq('path', 'meta/profile').maybeSingle();
-    const name = prof && prof.data && typeof prof.data.name === 'string' && prof.data.name.trim() ? prof.data.name.trim().slice(0, 40) : 'Baby';
+    const families = [...new Set((subs as Row[]).map(s => s.family_id as string))];
     let sent = 0;
-    await Promise.all((subs as Row[]).map(async s => {
-      const { mins, sec } = localClock(now, s.tz);
-      const from = s.day_from * 60, to = s.day_to * 60;
-      if (mins < from || mins >= to) return;                              // night: no alerts
-      const dayStart = now - ((mins - from) * 60 + sec) * 1000;            // when today's daytime began
-      const since = Math.max(last, dayStart);                              // night hours don't count
-      if (now - since < s.hours * 3600e3) return;
-      if (s.alerted_for && s.alerted_for >= since) return;                 // already told about this stretch
-      const payload = JSON.stringify({ kind: 'quiet', name, since: last, hours: s.hours });
-      try {
-        await webpush.sendNotification(s.sub, payload, { TTL: 30 * 60, urgency: 'normal' });
-        await sb.from('quiet_subs').update({ alerted_for: since }).eq('endpoint', s.endpoint);
-        sent++;
-      } catch (e) {
-        const code = (e as { statusCode?: number }).statusCode;
-        if (code === 404 || code === 410) await sb.from('quiet_subs').delete().eq('endpoint', s.endpoint);
-      }
-    }));
+    for (const fam of families) {
+      const doc = async (path: string) => {
+        const { data } = await sb.from('tracker_docs').select('data').eq('family_id', fam).eq('path', path).maybeSingle();
+        return data && data.data && typeof data.data === 'object' ? data.data as Record<string, unknown> : {};
+      };
+      const timers = await doc('meta/timers');
+      if (Object.keys(timers).some(k => timers[k])) continue;              // a sleep or feed is running
+      const last = await lastLogged(sb, fam);
+      if (!last) continue;
+      const prof = await doc('meta/profile');
+      const name = typeof prof.name === 'string' && prof.name.trim() ? prof.name.trim().slice(0, 40) : 'Baby';
+      await Promise.all((subs as Row[]).filter(s => s.family_id === fam).map(async s => {
+        const { mins, sec } = localClock(now, s.tz);
+        const from = s.day_from * 60, to = s.day_to * 60;
+        if (mins < from || mins >= to) return;                              // night: no alerts
+        const dayStart = now - ((mins - from) * 60 + sec) * 1000;            // when today's daytime began
+        const since = Math.max(last, dayStart);                              // night hours don't count
+        if (now - since < s.hours * 3600e3) return;
+        if (s.alerted_for && s.alerted_for >= since) return;                 // already told about this stretch
+        const payload = JSON.stringify({ kind: 'quiet', name, since: last, hours: s.hours });
+        try {
+          await webpush.sendNotification(s.sub, payload, { TTL: 30 * 60, urgency: 'normal' });
+          await sb.from('quiet_subs').update({ alerted_for: since }).eq('endpoint', s.endpoint);
+          sent++;
+        } catch (e) {
+          const code = (e as { statusCode?: number }).statusCode;
+          if (code === 404 || code === 410) await sb.from('quiet_subs').delete().eq('endpoint', s.endpoint);
+        }
+      }));
+    }
     return json({ sent });
   }
 
@@ -105,6 +112,9 @@ Deno.serve(async req => {
   if (!token) return json({ error: 'sign in first' }, 401);
   const { data: who, error: authError } = await sb.auth.getUser(token);
   if (authError || !who?.user) return json({ error: 'sign in first' }, 401);
+  const { data: member } = await sb.from('family_members').select('family_id').eq('user_id', who.user.id).maybeSingle();
+  if (!member) return json({ error: 'not in a family' }, 403);
+  const family = member.family_id as string;
 
   if (action === 'key') return json({ key: publicKey });
   if (action === 'subscribe') {
@@ -113,13 +123,13 @@ Deno.serve(async req => {
     const sub = { endpoint: body.sub.endpoint, keys: { p256dh: body.sub.keys.p256dh, auth: body.sub.keys.auth } };
     const day_from = Math.round(num(body.from, 0, 23, 7)), day_to = Math.round(num(body.to, 1, 24, 19));
     if (day_to <= day_from) return json({ error: 'bad hours' }, 400);
-    const row = { endpoint: sub.endpoint, sub, tz: body.tz, hours: num(body.hours, 1, 12, 4), day_from, day_to };
+    const row = { endpoint: sub.endpoint, sub, family_id: family, tz: body.tz, hours: num(body.hours, 1, 12, 4), day_from, day_to };
     const { error } = await sb.from('quiet_subs').upsert(row);
     return error ? json({ error: error.message }, 500) : json({ ok: true });
   }
   if (action === 'unsubscribe') {
     if (typeof body.endpoint !== 'string') return json({ error: 'endpoint needed' }, 400);
-    await sb.from('quiet_subs').delete().eq('endpoint', body.endpoint);
+    await sb.from('quiet_subs').delete().eq('endpoint', body.endpoint).eq('family_id', family);
     return json({ ok: true });
   }
   return json({ error: 'unknown action' }, 400);

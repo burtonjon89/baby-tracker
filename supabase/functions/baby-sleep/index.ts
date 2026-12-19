@@ -9,9 +9,10 @@
 //   { action: 'key' }                          -> { key }    public VAPID key (shared push_keys pair)
 //   { action: 'subscribe', sub }               -> { ok }     keep this phone's push subscription
 //   { action: 'unsubscribe', endpoint }        -> { ok }
-//   { action: 'asleep', start, name }          -> { sent }   push "<name> is asleep" to every phone
+//   { action: 'asleep', start, name }          -> { sent }   push "<name> is asleep" to the family's phones
 //   { action: 'awake', start, end, name }      -> { sent }   replace it with "<name> woke up"
-// Table sleep_subs (endpoint pk, sub jsonb): row level security on, no policies, service role only.
+// Table sleep_subs (endpoint pk, sub jsonb, family_id): row level security on, no policies, service role only.
+// Each phone belongs to the caller's family (family_members), and pushes only go to that family's phones.
 // Nothing about the baby is stored: the name and times only pass through to the push.
 import webpush from 'npm:web-push@3.6.7';
 import { createClient } from 'npm:@supabase/supabase-js@2';
@@ -52,6 +53,10 @@ Deno.serve(async req => {
   const { data: who, error: authError } = await sb.auth.getUser(token);
   if (authError || !who?.user) return json({ error: 'sign in first' }, 401);
 
+  const { data: member } = await sb.from('family_members').select('family_id').eq('user_id', who.user.id).maybeSingle();
+  if (!member) return json({ error: 'not in a family' }, 403);
+  const family = member.family_id as string;
+
   const body = await req.json().catch(() => ({}));
   const { action } = body ?? {};
   try { await setKeys(sb); } catch (e) { return json({ error: String(e) }, 500); }
@@ -61,12 +66,12 @@ Deno.serve(async req => {
   if (action === 'subscribe') {
     if (!goodSub(body.sub)) return json({ error: 'bad subscription' }, 400);
     const sub = { endpoint: body.sub.endpoint, keys: { p256dh: body.sub.keys.p256dh, auth: body.sub.keys.auth } };
-    const { error } = await sb.from('sleep_subs').upsert({ endpoint: sub.endpoint, sub });
+    const { error } = await sb.from('sleep_subs').upsert({ endpoint: sub.endpoint, sub, family_id: family });
     return error ? json({ error: error.message }, 500) : json({ ok: true });
   }
   if (action === 'unsubscribe') {
     if (typeof body.endpoint !== 'string') return json({ error: 'endpoint needed' }, 400);
-    await sb.from('sleep_subs').delete().eq('endpoint', body.endpoint);
+    await sb.from('sleep_subs').delete().eq('endpoint', body.endpoint).eq('family_id', family);
     return json({ ok: true });
   }
   if (action === 'asleep' || action === 'awake') {
@@ -76,7 +81,7 @@ Deno.serve(async req => {
     const payload = JSON.stringify({ kind: 'sleep', state: action, start, end, name });
     // A late "asleep" is worse than none, so it expires quickly; "woke up" can wait longer.
     const opts = action === 'asleep' ? { TTL: 15 * 60, urgency: 'high' as const } : { TTL: 6 * 3600, urgency: 'high' as const };
-    const { data: subs } = await sb.from('sleep_subs').select('endpoint,sub');
+    const { data: subs } = await sb.from('sleep_subs').select('endpoint,sub').eq('family_id', family);
     let sent = 0;
     await Promise.all((subs ?? []).map(async (s: { endpoint: string; sub: webpush.PushSubscription }) => {
       try { await webpush.sendNotification(s.sub, payload, opts); sent++; }

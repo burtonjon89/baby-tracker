@@ -14,7 +14,7 @@ import { supabaseConfig } from './config.js';
 const TABLE = 'tracker_docs';
 const LS_CACHE = 'bt_sync_cache', LS_OUT = 'bt_sync_outbox';
 
-let sb = null, user = null, onWriteError = () => {};
+let sb = null, user = null, family, onWriteError = () => {};
 let cache = {}, outbox = [], serverLoaded = false;
 let channel = null, flushing = false, retryTimer = null;
 const listeners = new Set();
@@ -58,6 +58,11 @@ export async function signIn(email, password) {
   const { error } = await sb.auth.signInWithPassword({ email, password });
   if (error) throw authErr(error);
 }
+// Change the signed-in login's password (all phones using it keep their session).
+export async function changePassword(password) {
+  const { error } = await sb.auth.updateUser({ password });
+  if (error) throw authErr(error);
+}
 // The signed-in user's access token, for calling the family's Supabase functions.
 export async function token() {
   const { data } = await sb.auth.getSession();
@@ -72,11 +77,16 @@ export async function logOut() {
 /* ---------- server sync ---------- */
 function start() {
   pull(); flush();
+  // Which family this login belongs to: the server only shows a family its own rows, but deletes
+  // reach every listener, so other families' deletes are ignored below.
+  family = undefined;
+  sb.rpc('my_family').then(({ data, error }) => { if (!error) family = data; });
   if (!channel) {
     channel = sb.channel('tracker-docs')
       .on('postgres_changes', { event: '*', schema: 'public', table: TABLE }, p => {
         const path = p.eventType === 'DELETE' ? p.old && p.old.path : p.new && p.new.path;
         if (!path || outbox.some(o => o.path === path)) return;   // our own unsent change wins
+        if (p.eventType === 'DELETE' && (p.old.family_id || undefined) !== (family || undefined)) return;   // another family's
         if (p.eventType === 'DELETE') delete cache[path]; else cache[path] = p.new.data;
         // A big import arrives as thousands of events: save and redraw once they settle.
         clearTimeout(rtTimer); rtTimer = setTimeout(() => { save(LS_CACHE, cache); emit(); }, 250);
